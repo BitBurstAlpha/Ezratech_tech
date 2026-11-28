@@ -27,7 +27,7 @@ export async function saveProfile(
         error:
           "Another edit was saved first. Reload to see the latest profile.",
       };
-    revalidatePath("/student/dashboard");
+    revalidatePath("/student", "layout");
     return { version: Number(rows[0].version) };
   } catch {
     return {
