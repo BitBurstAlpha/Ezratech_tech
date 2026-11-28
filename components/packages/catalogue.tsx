@@ -1,4 +1,5 @@
 import { LearningEditor } from "./learning-editor";
+import { StudentDisplayName } from "@/components/student/dashboard/student-identity";
 import Link from "next/link";
 import { catalogue, database, type Package } from "@/lib/packages/store";
 import { headers } from "next/headers";
@@ -34,7 +35,7 @@ export async function Catalogue({ role }: { role: "student" | "sme" | "admin" })
   const { packages, active, records } = data;
   const sandboxClientId = role === "student" && process.env.PAYPAL_ENV === "sandbox" ? process.env.PAYPAL_CLIENT_ID : undefined;
   let identity = <DemoIdentityLink/>;
-  if (buyer?.role === role) identity = <p>Demo identity · {buyer.name}</p>;
+  if (buyer?.role === role) identity = role === "student" ? <p>Student · <StudentDisplayName /></p> : <p>Demo identity · {buyer.name}</p>;
   else if (localSignIn) identity = <PackageForm action="local-student" label="Continue as Alex Morgan (local test)"/>;
   else if (role === "student") identity = <p>Sign in with a student demo session to purchase a package.</p>;
   return <div className="space-y-5"><p className="text-sm">{notice}</p>{identity}

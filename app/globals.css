@@ -14,10 +14,11 @@
   --color-dashboard-muted: #414752;
   --color-dashboard-ink: #191c21;
   --font-sans: var(--font-geist-sans), Arial, sans-serif;
-  --font-mono: var(--font-geist-sans), Arial, sans-serif;
+  --font-mono: var(--font-sans);
+  --font-serif: var(--font-sans);
 }
 html { scroll-behavior: smooth; scroll-padding-top: 40px; }
-body { background: white; color: #333438; font-family: var(--font-geist-sans), Arial, sans-serif; }
+body { background: white; color: #333438; }
 pre, code, kbd, samp { font-family: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid #FFB000; outline-offset: 4px; }

@@ -29,7 +29,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} h-full antialiased`}
+      className={`${geistSans.variable} h-full font-sans antialiased`}
     >
       <body className="min-h-full flex flex-col"><DemoProgressProvider key={JSON.stringify([buyer?.user, initialLearning])} actorRole={buyer?.role} initialLearning={initialLearning}><SMEProvider><SMEWorkspaceManagerProvider><SMEProjectProvider><SMECandidateProvider><DemoControlsProvider>{children}</DemoControlsProvider></SMECandidateProvider></SMEProjectProvider></SMEWorkspaceManagerProvider></SMEProvider></DemoProgressProvider></body>
     </html>

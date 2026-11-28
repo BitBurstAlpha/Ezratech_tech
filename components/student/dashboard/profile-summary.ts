@@ -10,7 +10,8 @@ export function dashboardProfile(
   const alex = student?.actor === "alex" || (!student && demoScenario);
   return {
     alex,
-    name: student?.name ?? saved?.name ?? (alex ? demoStudent.name : "Student"),
+    actor: student?.actor,
+    name: saved?.name.trim() || student?.name || (alex ? demoStudent.name : "Student"),
     careerGoal: saved?.careerGoal ?? (alex ? demoStudent.careerGoal : ""),
     skills: saved?.skills ?? (alex ? demoSkills : []),
   };

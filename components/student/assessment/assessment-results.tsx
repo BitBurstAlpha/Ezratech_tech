@@ -1,2 +1,3 @@
 import { DevelopmentResult } from "./development/development-result";
-export function AssessmentResults() { return <DevelopmentResult />; }
+export type ResultStudent = { name: string; careerGoal: string };
+export function AssessmentResults(student: ResultStudent) { return <DevelopmentResult {...student} />; }

@@ -1,12 +1,11 @@
 "use client";
 import { MotionConfig } from "motion/react";
 import { Icon } from "@/components/landing/icon";
-import { useDemoControls } from "@/components/demo/demo-controls";
+import { useStudentIdentity } from "./student-identity";
 import { ClosureLinks } from "@/components/projects/closure/closure-links";
 import { experienceVerified } from "../portfolio/evidence-record-data";
 import { useDemoProgress } from "../progress/demo-progress";
 import { DashboardShell } from "./dashboard-shell";
-import { dashboardProfile, type DashboardStudent } from "./profile-summary";
 import { OverviewJourney } from "./overview-journey";
 import {
   ActivitySummary,
@@ -16,21 +15,15 @@ import {
 import { ActionLink, Entrance, panel } from "./overview-motion";
 
 type Step = [title: string, label: string, href: string];
-export function StudentOverview({ student, summary }: { student: DashboardStudent; summary?: import("../progress/progress-state").StudentDashboardProfile }) {
+export function StudentOverview() {
   const {
     progress,
-    actorRole,
     learningComplete,
     projectsUnlocked,
     workspaceUnlocked,
     readinessUnlocked,
   } = useDemoProgress();
-  const { currentDemoScenario } = useDemoControls();
-  const { alex, name, careerGoal, skills } = dashboardProfile(
-    summary && student ? {...student,name:summary.name} : student,
-    summary ?? progress.dashboardProfile,
-    !actorRole && currentDemoScenario !== "Default Demo",
-  );
+  const { alex, name, careerGoal, skills, actor } = useStudentIdentity();
   const verified = experienceVerified(progress);
   const completedStages = [
     progress.profileComplete,
@@ -118,8 +111,7 @@ export function StudentOverview({ student, summary }: { student: DashboardStuden
   return (
     <MotionConfig reducedMotion="user">
       <DashboardShell
-        studentName={name}
-        studentId={student?.actor === "emma" ? "emma-clarke" : undefined}
+        studentId={actor === "emma" ? "emma-clarke" : undefined}
         title={
           name === "Student"
             ? "Welcome to your dashboard"

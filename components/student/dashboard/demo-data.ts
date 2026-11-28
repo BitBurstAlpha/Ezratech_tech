@@ -1,7 +1,6 @@
 import type { IconName } from "@/components/landing/icon";
 export const demoStudent = { name: "Alex Morgan", firstName: "Alex", initials: "AM", careerGoal: "Data Analyst", completion: 80, stage: "Skills Assessment" };
 export const navigation: { label: string; href: string; icon: IconName }[] = [
-  { label: "Packages", href: "/student/packages", icon: "project" },
   { label: "Dashboard", href: "/student/dashboard", icon: "dashboard" },
   { label: "My Profile", href: "/student/profile", icon: "user" },
   { label: "Skills Assessment", href: "/student/assessment", icon: "assessment" },
@@ -9,7 +8,6 @@ export const navigation: { label: string; href: string; icon: IconName }[] = [
   { label: "Projects", href: "/student/projects", icon: "project" },
   { label: "My Workspace", href: "/student/workspace", icon: "workspace" },
   { label: "Messages", href: "/student/messages", icon: "messages" },
-  { label: "Portfolio", href: "/student/portfolio", icon: "verified" },
 ];
 export const journey: { label: string; status: "Completed" | "Next Step" | "Locked"; icon: IconName }[] = [
   { label: "Profile", status: "Completed", icon: "check" },

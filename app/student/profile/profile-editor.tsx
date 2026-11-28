@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { DashboardShell } from "@/components/student/dashboard/dashboard-shell";
-import { dashboardProfile } from "@/components/student/dashboard/profile-summary";
+import { useStudentIdentity } from "@/components/student/dashboard/student-identity";
 import { useDemoProgress } from "@/components/student/progress/demo-progress";
 import {
   initial,
@@ -46,11 +46,7 @@ export function ProfileEditor({
   skillsTab: boolean;
 }) {
   const { progress, projectsUnlocked } = useDemoProgress();
-  const summary = dashboardProfile(
-    student,
-    student ? progress.dashboardProfile : undefined,
-    false,
-  );
+  const summary = useStudentIdentity();
   const seed =
     saved?.profile ?? initial(summary.name, summary.careerGoal, summary.skills);
   const [draft, setDraft] = useState<Profile | null>(null);
@@ -154,7 +150,6 @@ export function ProfileEditor({
         title="My Profile"
         subtitle="Manage your academic background, skills, career goals, and SME sharing preferences."
         activePath="/student/profile"
-        studentName={name}
       >
         <motion.div {...enter} className="space-y-6 text-[#191c21]">
           <section
@@ -297,6 +292,7 @@ export function ProfileEditor({
                 }
               >
                 <fieldset
+                  key="profile-fields"
                   disabled={busy}
                   className={card + " min-w-0 space-y-4"}
                 >
@@ -402,6 +398,7 @@ export function ProfileEditor({
                 </fieldset>
                 {tab === "Overview" && !view && (
                   <PrivacySettings
+                    key="privacy-settings"
                     busy={busy}
                     profile={profile}
                     setDraft={setDraft}

@@ -24,10 +24,10 @@ function Details({ items }: { items: Record<string,string> }) {
 function displayFields<K extends string>(labels: Record<K,string>, values: Record<K,string>) {
   return Object.fromEntries((Object.keys(labels) as K[]).filter(key => values[key]).map(key => [labels[key], values[key]]));
 }
-function Shell({role,children,student}: {role: ClosureRole; children:ReactNode; student:string}) {
+function Shell({role,children}: {role: ClosureRole; children:ReactNode}) {
   if (role==="admin") return <AdminShell title="Project Closure Review" activeItem="Active Projects">{children}</AdminShell>;
   if (role==="sme") return <SMEDashboardShell title="Project Closure" activeItem="Projects" subtitle="Review the completed project, confirm the outcome and provide final student feedback.">{children}</SMEDashboardShell>;
-  return <DashboardShell title="Project Closure" studentName={student} subtitle="Review your project, feedback and next steps.">{children}</DashboardShell>;
+  return <DashboardShell title="Project Closure" subtitle="Review your project, feedback and next steps.">{children}</DashboardShell>;
 }
 export function ProjectClosure({projectId,role}: {projectId:string;role:ClosureRole}) {
   const {progress,dispatch} = useDemoProgress();
@@ -39,7 +39,7 @@ export function ProjectClosure({projectId,role}: {projectId:string;role:ClosureR
   const sales = projectId === salesProjectId;
   const managed = records[projectId];
   const experience = mockVerifiedExperiences[0];
-  if (!sales && !managed) return <Shell role={role} student=""><SMECard title="Project unavailable">This project has no demo record.</SMECard></Shell>;
+  if (!sales && !managed) return <Shell role={role}><SMECard title="Project unavailable">This project has no demo record.</SMECard></Shell>;
   const accepted = sales ? progress.projectCompletion.smeApproved : managed.status === "completed";
   const submitted = sales ? progress.projectCompletion.finalSubmitted : accepted;
   const record = (sales ? progress.projectClosure : managed.projectClosure) ?? emptyClosure(accepted);
@@ -68,7 +68,7 @@ export function ProjectClosure({projectId,role}: {projectId:string;role:ClosureR
     const url = URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
     const link = document.createElement("a"); link.href=url; link.download=projectId+"-demo-completion.txt"; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  return <Shell role={role} student={student}>
+  return <Shell role={role}>
     <SMECard title={title} action={<span className={closed ? "text-green-700" : "text-amber-800"}>{closed ? "Closed" : "Closure Pending"}</span>}>
       <Details items={{Company:company,Student:student,Supervisor:supervisor,Duration:duration,"Project Completion Status":accepted ? "Final Review Completed" : delivery,"Closure Status":statusText[record.status]}}/>
     </SMECard>

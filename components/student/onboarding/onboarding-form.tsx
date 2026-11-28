@@ -10,16 +10,14 @@ import { blankExperience, descriptions, experienceTypes, goals, headings, roles,
 
 import { useDemoProgress } from "../progress/demo-progress";
 
-import { dashboardProfile, type DashboardStudent } from "../dashboard/profile-summary";
-import { useDemoControls } from "@/components/demo/demo-controls";
+import { useStudentIdentity } from "../dashboard/student-identity";
 
 const initialProfile = { firstName: "", lastName: "", status: "", city: "", country: "", linkedIn: "", institution: "", degree: "", subject: "", level: "", startYear: "", graduationYear: "", studying: false, roles: [] as string[], goal: "", goalDetails: "", hasExperience: "" as "" | "yes" | "no", skills: [] as string[], otherSkill: "" };
-export function OnboardingForm({showSkills=false,student=null}:{showSkills?:boolean;student?:DashboardStudent}) {
+export function OnboardingForm({showSkills=false}:{showSkills?:boolean}) {
   const router = useRouter();
-  const { dispatch, progress, actorRole } = useDemoProgress();
-  const {currentDemoScenario}=useDemoControls();
+  const { dispatch, progress } = useDemoProgress();
   const skillsOnly=showSkills && progress.profileComplete;
-  const summary=dashboardProfile(student,progress.dashboardProfile,!actorRole && currentDemoScenario!=="Default Demo");
+  const summary=useStudentIdentity();
   const [step, setStep] = useState(skillsOnly ? 4 : 0);
   const [profile, setProfile] = useState(() => skillsOnly ? {...initialProfile,skills:summary.skills} : initialProfile);
   const [experiences, setExperiences] = useState<Experience[]>([blankExperience(1)]);

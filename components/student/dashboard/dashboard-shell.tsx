@@ -11,7 +11,8 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Brand } from "@/components/landing/brand";
 import { Icon } from "@/components/landing/icon";
-import { demoStudent, navigation } from "./demo-data";
+import { useStudentIdentity } from "./student-identity";
+import { navigation } from "./demo-data";
 import { useDemoProgress } from "@/components/student/progress/demo-progress";
 function SidebarNavigation({
   onNavigate,
@@ -45,14 +46,6 @@ function SidebarNavigation({
             <>
               <Icon name={item.icon} className="h-5 w-5" />
               <span className="flex-1">{item.label}</span>
-              {item.label === "Portfolio" && progress.portfolioAdded && (
-                <span
-                  aria-label="Portfolio project added"
-                  className="text-green-700"
-                >
-                  <Icon name="check" className="h-4 w-4" />
-                </span>
-              )}
               {item.label === "Messages" && unread > 0 && (
                 <span
                   aria-label={`${unread} unread messages`}
@@ -128,16 +121,15 @@ export function DashboardShell({
   activePath = "/student/dashboard",
   title,
   subtitle,
-  studentName = demoStudent.name,
   studentId,
 }: {
   studentId?: keyof typeof studentProjectAssignments;
-  studentName?: string;
   children: ReactNode;
   activePath?: string;
   title?: string;
   subtitle?: string;
 }) {
+  const { name: studentName } = useStudentIdentity();
   const [lockedMessage, setLockedMessage] = useState("");
   useEffect(() => {
     if (!lockedMessage) return;
@@ -252,7 +244,7 @@ export function DashboardShell({
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">
-                {title ?? `Good morning, ${demoStudent.firstName}`}
+                {title ?? `Good morning, ${studentName.split(" ")[0]}`}
               </h1>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
                 {subtitle ??

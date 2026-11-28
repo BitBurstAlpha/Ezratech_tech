@@ -1,4 +1,5 @@
 "use client";
+import { useStudentIdentity } from "@/components/student/dashboard/student-identity";
 import { useState } from "react";
 import { DashboardShell } from "@/components/student/dashboard/dashboard-shell";
 import { useDemoProgress } from "@/components/student/progress/demo-progress";
@@ -9,6 +10,7 @@ import { primaryButton, secondaryButton } from "@/components/student/workspace/w
 import { currentDisputeLevel, disputeTypes, disputeEvidence, disputeLabels } from "./dispute-data";
 import { DisputeHistory, DisputeOutcome, DisputePrototypeNote, NoPenaltyNotice } from "./dispute-ui";
 export function StudentDispute() {
+  const identity = useStudentIdentity();
   const { progress, dispatch } = useDemoProgress();
   const dispute = progress.assessmentDispute;
   const current = currentDisputeLevel(progress);
@@ -19,7 +21,7 @@ export function StudentDispute() {
   const [confirmed, setConfirmed] = useState(false);
   const editable = !dispute.status || dispute.status === "more_evidence_required";
   return <DashboardShell activePath="/student/assessment" title="Request Assessment Review" subtitle="If you believe an assessment decision does not reflect the evidence you provided, you can ask EzraTech to review it.">
-    <SMECard title="Current Decision"><dl className="grid gap-5 sm:grid-cols-2"><SMEDetail label="Student">Alex Morgan</SMEDetail><SMEDetail label="Assessment Area">Project Delivery</SMEDetail><SMEDetail label="Current Capability">{capabilityLevels[current]}</SMEDetail><SMEDetail label="Student Concern">Previous project evidence may support a higher capability level.</SMEDetail></dl><p className="mb-3 mt-5 text-xs text-muted">Evidence Considered</p><ul className="list-inside list-disc space-y-2 text-sm text-muted">{["Skills Assessment response", "Learning activity completion", "Previous project evidence", "Reviewer notes"].map(item => <li key={item}>{item}</li>)}</ul></SMECard>
+    <SMECard title="Current Decision"><dl className="grid gap-5 sm:grid-cols-2"><SMEDetail label="Student">{identity.name}</SMEDetail><SMEDetail label="Assessment Area">Project Delivery</SMEDetail><SMEDetail label="Current Capability">{capabilityLevels[current]}</SMEDetail><SMEDetail label="Student Concern">Previous project evidence may support a higher capability level.</SMEDetail></dl><p className="mb-3 mt-5 text-xs text-muted">Evidence Considered</p><ul className="list-inside list-disc space-y-2 text-sm text-muted">{["Skills Assessment response", "Learning activity completion", "Previous project evidence", "Reviewer notes"].map(item => <li key={item}>{item}</li>)}</ul></SMECard>
     <SMECard title="Why was this decision made?"><p className="text-sm leading-7 text-muted">{current === "guidance" ? "The previous review found evidence that Alex could complete structured project tasks with support, but there was limited evidence of independently managing a full project milestone." : "The current shared record reflects the evidence available in the assessment and project reviews. Ask the reviewer to reconsider the evidence relevant to Project Delivery."}</p><dl className="mt-5 grid gap-5 sm:grid-cols-2"><SMEDetail label="AI-assisted summary">Available · Simulated suggestion only</SMEDetail><SMEDetail label="Human review">{progress.assessment.humanReviewStatus === "completed" || progress.capabilityReview.status === "approved" ? "Completed" : "See current assessment record"}</SMEDetail></dl><p className="mt-4 text-xs text-muted">A human reviewer makes the final decision.</p></SMECard>
     <NoPenaltyNotice />
     {dispute.status === "resolved" ? <DisputeOutcome dispute={dispute} /> : <>
