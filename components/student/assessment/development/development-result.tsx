@@ -3,7 +3,7 @@ import { Icon } from "@/components/landing/icon";
 import { useDemoProgress } from "../../progress/demo-progress";
 import { ActionLink, Entrance, panel } from "../../dashboard/overview-motion";
 import type { ResultStudent } from "../assessment-results";
-import { assessmentCapabilities, assessmentStage, capabilityLevels, reassessmentAvailable } from "./development-data";
+import { assessmentCapabilities, assessmentStage, capabilityLevels } from "./development-data";
 import { HumanReviewAction, AssessmentPrototypeNote } from "./human-review-action";
 import { assessmentFindings, levelLabels } from "./result-findings";
 import { ResultLearning } from "./result-learning";
@@ -20,7 +20,7 @@ const summaries = {
 };
 
 export function DevelopmentResult({ name, careerGoal }: ResultStudent) {
-  const { progress, projectsUnlocked, readinessUnlocked } = useDemoProgress();
+  const { progress, projectsUnlocked } = useDemoProgress();
   if (!progress.assessmentComplete) return <Entrance className={panel}>
     <h2 className="mb-4 font-bold">Complete your skills assessment to see your results</h2>
     <ActionLink primary href="/student/assessment">Open skills assessment</ActionLink>
@@ -34,7 +34,6 @@ export function DevelopmentResult({ name, careerGoal }: ResultStudent) {
   else if (stage !== "human_review" && assessment.reassessment.status === "more_practice") summary = summaries.practice;
   const [badge, headline, explanation] = summary;
   const { strengths, areas } = assessmentFindings(assessment);
-  const available = reassessmentAvailable(progress);
   return <div className="space-y-6 text-dashboard-ink">
     <Entrance key={badge} className="rounded-2xl border border-dashboard-blue/20 bg-dashboard-soft p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -79,17 +78,7 @@ export function DevelopmentResult({ name, careerGoal }: ResultStudent) {
       {!areas.length && <p className="text-sm text-dashboard-muted">No current development recommendations are recorded.</p>}
     </Entrance>
     <ResultLearning />
-    <div className="grid gap-4 md:grid-cols-2">
-      <Entrance order={5} className={panel}><h2 className="font-bold">Reassessment</h2>
-        <p className="my-3 text-sm leading-6 text-dashboard-muted">{available ? "Your assigned courses are complete. You can take your follow-up assessment." : readinessUnlocked ? "Your development has been confirmed." : summary === summaries.practice ? summaries.practice[2] : "Review your follow-up assessment status and requirements."}</p>
-        <ActionLink href={readinessUnlocked ? "/student/readiness" : "/student/reassessment"}>{readinessUnlocked ? "Continue to readiness" : available ? "Start reassessment" : "View reassessment status"}</ActionLink>
-      </Entrance>
-      <Entrance order={5} className={panel}><h2 className="font-bold">Project Opportunities</h2>
-        <p className="my-3 text-sm leading-6 text-dashboard-muted">{projectsUnlocked ? "Your Project Marketplace access is available." : "Marketplace access is locked until your student session, learning and readiness checks are confirmed."}</p>
-        <ActionLink href="/student/projects">View project access status</ActionLink>
-      </Entrance>
-    </div>
-    <Entrance order={6} className={panel}>
+    <Entrance order={5} className={panel}>
       <h2 className="mb-4 font-bold">Human Review</h2><HumanReviewAction />
       <div className="mt-4 flex flex-wrap gap-3"><ActionLink href="/student/assessment/dispute">Request Assessment Decision Review</ActionLink>
         <ActionLink href="/admin/assessments/alex-morgan">View Admin Assessment Review Demo</ActionLink></div>
