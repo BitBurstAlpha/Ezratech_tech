@@ -74,6 +74,28 @@ async function order(pkg) {
   assert.equal(remote.purchase_units[0].amount.value,"3.21");
   return { remote, id:remote.purchase_units[0].reference_id };
 }
+// Render the real catalogue with a fresh student snapshot, as on a page refresh.
+async function cardActions(user) {
+  require.extensions[".tsx"] = (mod,file) => mod._compile(ts.transpileModule(fs.readFileSync(file,"utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 }
+  }).outputText,file);
+  const { createElement } = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { CourseCatalogue } = require("../components/student/learning-plan/course-catalogue.tsx");
+  const { readLearning } = require("../lib/learning/store.ts");
+  const { learningActivityStatus } = require("../components/student/progress/progress-state.ts");
+  const state = await readLearning(user);
+  const html = renderToStaticMarkup(createElement(CourseCatalogue, {
+    courses: state.assignedCourses ?? [], packages: await catalogue(), assessed: state.assessmentComplete,
+    signedIn: true, paidAccess: await owns(user,"learning"), activityStatus: id => learningActivityStatus(state,id),
+    careerGoal: "", completed: state.completedActivities.length, percent: 0, onOpen: () => {}
+  }));
+  return [...html.matchAll(/<article\b[\s\S]*?<\/article>/g)].map(([card]) => {
+    const action = card.match(/>(Buy Course|Start Course|Continue Learning|Completed)(?:<svg|<\/button>|<\/a>)/);
+    assert.ok(action, "Every course card has an action");
+    return action[1];
+  });
+}
 async function main() {
   const sql = database();
   assert.equal((await catalogue()).length,4);
@@ -108,6 +130,14 @@ async function main() {
   assert.equal((await call("order",{id:"free"})).status,409);
   assert.equal((await call("order",{id:"project"})).status,409);
   assert.equal((await call("activity",{id:"planning",status:"started"})).status,403);
+  const buyAll = Array(6).fill("Buy Course");
+  assert.deepEqual(await cardActions(alex), buyAll);
+  const learning = require("../lib/learning/actions.ts");
+  await learning.recordLearning({type:"completeAssessment",answers:{data:1,analysis:0,communication:2,delivery:1},evidenceProvided:true});
+  for (const id of ["planning","communication","updates"]) {
+    await assert.rejects(() => learning.recordLearning({type:"startActivity",id}));
+  }
+  assert.deepEqual(await cardActions(alex), buyAll);
   const {remote,id} = await order("learning");
   assert.equal((await call("capture",{id})).status,"pending");
   assert.equal(await owns(alex,"learning"),false);
@@ -122,8 +152,13 @@ async function main() {
   assert.equal((await sql`select * from ezra_demo.purchases where order_id=${id}`).length,1);
   assert.equal((await sql`select * from ezra_demo.course_progress where user_id=${alex}`).length,0);
   assert.equal(await owns((await session()).user,"learning"),true);
-  await require("../lib/learning/actions.ts").recordLearning({ type: "completeAssessment", answers: {data:1,analysis:0,communication:2,delivery:1}, evidenceProvided:true });
-  for (const status of ["started","completed"]) assert.equal((await call("activity",{id:"planning",status})).status,status);
+  const unlocked = ["Start Course","Start Course","Start Course","Buy Course","Buy Course","Buy Course"];
+  assert.deepEqual(await cardActions(alex), unlocked);
+  assert.equal((await call("order",{id:"learning"})).status,409);
+  for (const [status,label] of [["started","Continue Learning"],["completed","Completed"]]) {
+    assert.equal((await call("activity",{id:"planning",status})).status,status);
+    assert.deepEqual(await cardActions(alex), [label,...unlocked.slice(1)]);
+  }
   assert.equal(await owns(await login("emma"),"learning"),false);
   for (const mode of ["cancel","declined","mismatch"]) {
     const user = await login("emma","empty");

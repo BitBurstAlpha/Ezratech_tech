@@ -7,7 +7,7 @@ export function database() {
   if (!url) throw new Error("Demo database is not configured.");
   return pool ??= connectDatabase(url, process.env.DEMO_DATABASE_CA);
 }
-export type Package = { id: string; name: string; audience: "student" | "sme"; description: string; inclusions: string[]; price: string | null; active: boolean };
+export type Package = { id: string; name: string; audience: "student" | "sme"; description: string; inclusions: string[]; price: string | null; currency: string; active: boolean };
 export async function catalogue() {
   return database()<Package[]>`select * from ezra_demo.packages order by audience,price nulls last`;
 }

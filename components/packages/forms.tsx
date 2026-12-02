@@ -10,7 +10,7 @@ export async function postPackage(action: string, data: FormData) {
   if (!response.ok) throw new Error(result.message);
   return result;
 }
-export function PackageForm({ action, label, children }: { action: string; label: string; children?: ReactNode }) {
+export function PackageForm({ action, label, children, destination }: { destination?: string; action: string; label: string; children?: ReactNode }) {
   const router = useRouter();
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState("");
@@ -30,7 +30,7 @@ export function PackageForm({ action, label, children }: { action: string; label
         }
         localStorage.setItem("ezra-workflow-scope",result.scope);
       }
-      if (result.url) { location.assign(result.url); return; }
+      if (result.url) { location.assign(destination ?? result.url); return; }
       setMessage(result.message ?? "Order checked.");
       router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Please retry."); }
