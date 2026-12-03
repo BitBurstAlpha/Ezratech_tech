@@ -39,10 +39,12 @@ async function snapshot(tx: TransactionSql, user: string, lock = false): Promise
   const [plan] = await tx<Plan[]>`select * from ezra_demo.learning_plans where user_id=${user} ${lock ? tx`for update` : tx``}`;
   if (!plan) return { ...initial, assignedCourses: [] };
   const rows = await tx<(Course & { status: string | null; accessible: boolean })[]>`
-    select c.*,p.status,(c.package_id is null or e.id is not null) as accessible
+    select c.id,c.title,c.description,c.scenario,c.question,c.minutes,required.package_id,p.status,
+      (required.package_id is null or e.id is not null) as accessible
     from ezra_demo.course_assignments a join ezra_demo.courses c on c.id=a.course_id
+    cross join lateral (select coalesce(c.package_id, case when c.id in ('planning','communication','updates') then 'learning' end) as package_id) required
     left join ezra_demo.course_progress p on p.user_id=a.user_id and p.activity_id=c.id
-    left join ezra_demo.entitlements e on e.user_id=a.user_id and e.package_id=c.package_id and e.status='active'
+    left join ezra_demo.entitlements e on e.user_id=a.user_id and e.package_id=required.package_id and e.status='active'
     where a.user_id=${user} order by c.id`;
   return { ...initial, assessment: plan.assessment, assessmentDispute: plan.assessment_dispute,
     assessmentComplete: plan.assessment_complete, readinessComplete: plan.readiness_complete,
