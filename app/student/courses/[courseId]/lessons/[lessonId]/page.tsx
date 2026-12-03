@@ -3,7 +3,7 @@ import { requireCourseStudent } from "@/lib/learning/course-session";
 import { DashboardShell } from "@/components/student/dashboard/dashboard-shell";
 import { curricula } from "@/components/student/learning-plan/curriculum";
 import { demoCatalogue } from "@/components/student/learning-plan/demo-catalogue";
-import { CourseLesson } from "@/components/student/learning-plan/course-lesson";
+import { Curriculum } from "@/components/student/learning-plan/course-curriculum";
 import styles from "../../../../dashboard/dashboard.module.css";
 
 export default async function Page({ params }: PageProps<"/student/courses/[courseId]/lessons/[lessonId]">) {
@@ -16,7 +16,6 @@ export default async function Page({ params }: PageProps<"/student/courses/[cour
   if (!moduleEntry || !lesson) notFound();
   const student = await requireCourseStudent('/student/courses/' + courseId + '/lessons/' + lessonId);
   return <div className={styles.dashboard}><DashboardShell activePath="/student/learning-plan" title={course.title} subtitle={moduleEntry.title}>
-    <CourseLesson key={student.user + courseId + lesson.id} student={student.user} courseId={courseId} lesson={lesson}
-      lessonIds={modules.flatMap(item => item.lessons.map(entry => entry.id))} />
+    <Curriculum key={student.user + courseId + lesson.id} student={student.user} course={course} modules={modules} initialLesson={lesson.id} />
   </DashboardShell></div>;
 }

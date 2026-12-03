@@ -1,12 +1,15 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Entrance, Fill, panel } from "../dashboard/overview-motion";
 import { Icon } from "@/components/landing/icon";
 import { useDemoCourse } from "./demo-course-progress";
-import type { DemoCourse } from "./demo-catalogue";
+import { useStudentIdentity } from "../dashboard/student-identity";
+import { CompletionDialog } from "./completion-dialog";
+import type { CourseCertificate } from "./demo-course-progress";
+import { demoCatalogue, type DemoCourse } from "./demo-catalogue";
 import type { CourseModule, Lesson } from "./curriculum/types";
 
 const button = "rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-offset-2 disabled:bg-section disabled:text-dashboard-muted";
@@ -20,22 +23,40 @@ export function LessonPanel({ lesson, done, finish, next }: { lesson: Lesson; do
     <label className="block font-semibold">{lesson.question}
       <textarea value={response} onChange={e => setResponse(e.target.value)} placeholder="Write your practice answer" className="mt-2 block w-full rounded-lg border border-dashboard-line bg-white p-3 font-normal" /></label>
     {(response.trim() || done) && <details><summary className="cursor-pointer font-semibold text-dashboard-blue">Suggested answer</summary><p className="mt-2">{lesson.answer}</p></details>}
-    {done ? <div className="flex flex-wrap items-center gap-4"><span className="text-green-700">✓ Lesson completed</span>{next && <button className={button} onClick={next}>Next lesson</button>}</div>
-      : <button className={button} disabled={!response.trim()} onClick={finish}>Mark Lesson Complete</button>}
+    {done ? <div className="flex flex-wrap items-center gap-4"><button disabled className="rounded-xl bg-green-100 px-4 py-2 font-semibold text-green-800">Completed</button>{next && <button className={button} onClick={next}>Next lesson</button>}</div>
+      : <button className={button} onClick={finish}>Complete Lesson</button>}
   </div>;
 }
 
-export function Curriculum({ course, modules, student }: { course: DemoCourse; modules: CourseModule[]; student: string }) {
+export function Curriculum({ course, modules, student, initialLesson = "" }: { initialLesson?: string; course: DemoCourse; modules: CourseModule[]; student: string }) {
   const lessons = modules.flatMap(module => module.lessons);
   const demo = useDemoCourse(student, course.key, lessons.map(lesson => lesson.id));
-  const [expanded, setExpanded] = useState<number[]>([0]);
-  const [active, setActive] = useState("");
-  const [certificate, setCertificate] = useState(false);
+  const [expanded, setExpanded] = useState<number[]>([Math.max(0, modules.findIndex(module => module.lessons.some(lesson => lesson.id === initialLesson)))]);
+  const [active, setActive] = useState(initialLesson);
+  const { name } = useStudentIdentity();
+  const [dialog, setDialog] = useState<"congratulations" | "certificate">("congratulations");
+  const [certificate, setCertificate] = useState<CourseCertificate | null>(null);
+  const nextCourse = demoCatalogue[demoCatalogue.findIndex(item => item.key === course.key) + 1];
+  const nextAccess = useDemoCourse(student, nextCourse?.key ?? "");
+  const { acquired, started, start } = demo;
+  useEffect(() => {
+    if (initialLesson && acquired && !started) start();
+  }, [initialLesson, acquired, started, start]);
   const [error, setError] = useState(false);
   const reduced = useReducedMotion();
   const percent = Math.round(100 * demo.completed.length / lessons.length);
+  async function finish(lessonId?: string) {
+    try {
+      const result = await demo.recordCompletion(name, lessonId);
+      if (result.certificate && (result.finalLesson || !lessonId)) {
+        setDialog(result.finalLesson ? "congratulations" : "certificate");
+        setCertificate(result.certificate);
+      }
+      setError(false);
+    } catch { setError(true); }
+  }
   function open(lesson: Lesson) {
-    if (!demo.mark("started")) { setError(true); return; }
+    if (!demo.start()) { setError(true); return; }
     setError(false);
     setActive(lesson.id);
     const index = modules.findIndex(module => module.lessons.includes(lesson));
@@ -53,9 +74,8 @@ export function Curriculum({ course, modules, student }: { course: DemoCourse; m
     </div><div className="mt-5 flex flex-wrap items-center gap-4 border-t border-dashboard-line pt-4">
       <div className="min-w-40 flex-1"><p aria-live="polite" className="mb-2 text-sm font-semibold">{percent}% · {demo.completed.length} of {lessons.length} lessons completed</p>
         <div role="progressbar" aria-label="Practice course progress" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-section"><Fill value={percent} /></div></div>
-      <button className={button} disabled={percent !== 100} onClick={() => setCertificate(!certificate)}>Get My Certificate</button></div>
-      {percent === 100 && <p className="mt-4 font-semibold text-green-700">Prototype course completed</p>}
-      {certificate && <section className="mt-4 rounded-xl border border-green-200 p-5"><h3 className="font-semibold">Sample Certificate / Not Verified</h3><p>{course.title} · Six practice lessons completed</p></section>}
+      <button className={percent === 100 ? "rounded-xl bg-green-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-800" : button} disabled={percent !== 100} onClick={() => finish()}>
+        {percent !== 100 && <Icon name="lock" className="mr-2 inline size-4" />}Get My Certificate</button></div>
     </Entrance>
     <p className="text-xs text-dashboard-muted">Prototype educational material. Progress is stored on this device for your student identity. Practice completion is separate from verified learning and project readiness.</p>
     {error && <p role="alert">Your browser could not save progress. Allow browser storage and retry.</p>}
@@ -69,8 +89,10 @@ export function Curriculum({ course, modules, student }: { course: DemoCourse; m
           return <li key={lesson.id} className="py-2"><button id={"lesson-"+lesson.id} aria-expanded={active === lesson.id} onClick={() => active === lesson.id ? setActive("") : open(lesson)} className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left text-sm hover:bg-dashboard-soft">
             {done ? <motion.span initial={{opacity:0}} animate={{opacity:1}} transition={{duration:reduced?0:.2}} aria-label="Completed" className="rounded-full bg-green-100 p-1 text-green-700"><Icon name="check" className="size-4" /></motion.span> : <span aria-hidden="true" className="text-dashboard-blue">▷</span>}
             <span className="flex-1 font-medium">{lesson.title}</span><span className="text-xs text-dashboard-muted">{lesson.minutes} min</span></button>
-            {active === lesson.id && <LessonPanel key={lesson.id} lesson={lesson} done={done} finish={() => setError(!demo.mark(lesson.id))} next={next && (() => open(next))} />}</li>;
+            {active === lesson.id && <LessonPanel key={lesson.id} lesson={lesson} done={done} finish={() => finish(lesson.id)} next={next && (() => open(next))} />}</li>;
         })}</ul>
       </motion.div>}</AnimatePresence></section>)}
+    {certificate && <CompletionDialog record={certificate} course={course} mode={dialog} view={() => setDialog("certificate")}
+      close={() => setCertificate(null)} next={nextCourse && (nextAccess.acquired ? "/student/courses/" : "/student/checkout/") + nextCourse.key} />}
   </div>;
 }

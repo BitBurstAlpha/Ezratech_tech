@@ -13,6 +13,8 @@ export default async function Page({ params }: PageProps<"/student/checkout/[cou
   const course = demoCatalogue.find(item => item.key === courseId);
   if (!course) notFound();
   const student = await requireCourseStudent("/student/checkout/" + course.key);
+  const modules = curricula[course.key];
+  const lessons = modules.flatMap(module => module.lessons);
   return <div className="min-h-screen bg-section text-dashboard-ink">
     <header className="border-b border-dashboard-line bg-white px-4 py-4">
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-4">
@@ -20,6 +22,6 @@ export default async function Page({ params }: PageProps<"/student/checkout/[cou
         <Brand />
       </div>
     </header>
-    <main className="mx-auto max-w-[58rem] px-4 py-8"><CourseCheckout firstLesson={curricula[course.key][0].lessons[0].id} student={student.user} key={course.key} course={course} /></main>
+    <main className="mx-auto max-w-[58rem] px-4 py-8"><CourseCheckout summary={{ modules: modules.length, lessons: lessons.length, minutes: lessons.reduce((sum, lesson) => sum + lesson.minutes, 0) }} firstLesson={lessons[0].id} student={student.user} key={course.key} course={course} /></main>
   </div>;
 }

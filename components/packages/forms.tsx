@@ -10,7 +10,7 @@ export async function postPackage(action: string, data: FormData) {
   if (!response.ok) throw new Error(result.message);
   return result;
 }
-export function PackageForm({ action, label, children, destination }: { destination?: string; action: string; label: string; children?: ReactNode }) {
+export function PackageForm({ action, label, children, destination, buttonClassName = button }: { buttonClassName?: string; destination?: string; action: string; label: string; children?: ReactNode }) {
   const router = useRouter();
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState("");
@@ -35,7 +35,7 @@ export function PackageForm({ action, label, children, destination }: { destinat
       router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Please retry."); }
     setBusy(false);
-  }}>{children}<button className={button + " justify-self-start"} disabled={busy}>{busy ? "Please wait…" : label}</button>{message && <p role="status" className="text-sm">{message}</p>}</form>;
+  }}>{children}<button className={buttonClassName + " justify-self-start"} disabled={busy}>{busy ? "Please wait…" : label}</button>{message && <p role="status" className="text-sm">{message}</p>}</form>;
 }
 export function PresenterControls() {
   const [actor,setActor] = useState("alex");

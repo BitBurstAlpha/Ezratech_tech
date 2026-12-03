@@ -1,8 +1,8 @@
 "use client";
 
 import { useDemoCourse } from "./demo-course-progress";
+import { CourseConfirmation, type CourseSummary } from "./course-confirmation";
 import Image from "next/image";
-import Link from "next/link";
 import { useState } from "react";
 import { Entrance, panel } from "../dashboard/overview-motion";
 import { Icon } from "@/components/landing/icon";
@@ -10,20 +10,14 @@ import { formatDemoPrice, type DemoCourse } from "./demo-catalogue";
 
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:transition-colors";
 
-export function CourseCheckout({ course, student, firstLesson }: { firstLesson: string; student: string; course: DemoCourse }) {
+export function CourseCheckout({ course, student, firstLesson, summary }: { summary: CourseSummary; firstLesson: string; student: string; course: DemoCourse }) {
   const demo = useDemoCourse(student, course.key);
   const [error, setError] = useState(false);
   const discount = 0;
   const tax = 0;
   const subtotal = course.pricePence - discount;
   const total = subtotal + tax;
-  if (demo.acquired) return <Entrance key="confirmation" className={panel}>
-    <span className="mb-4 grid size-12 place-items-center rounded-full bg-green-100 text-green-700"><Icon name="check" className="size-7" /></span>
-    <h1 tabIndex={-1} ref={node => node?.focus()} className="text-2xl font-bold">Payment Successful!</h1>
-    <p className="mt-4 font-semibold">{course.title} · {formatDemoPrice(course.pricePence)}</p>
-    <p className="mb-6 mt-2 text-sm text-dashboard-muted">Your demo checkout was successful. You now have access to this course. No real payment was taken.</p>
-    <Link href={"/student/courses/" + course.key + "/lessons/" + firstLesson} className={primary}>Start Learning</Link>
-  </Entrance>;
+  if (demo.acquired) return <CourseConfirmation course={course} summary={summary} firstLesson={firstLesson} receipt={demo.receipt} />;
   return <>
     <Entrance><h1 className="text-2xl font-bold">Order details</h1>
       <p className="mb-6 mt-1 text-sm text-dashboard-muted">Review your selected course before completing checkout.</p>
@@ -54,7 +48,7 @@ export function CourseCheckout({ course, student, firstLesson }: { firstLesson: 
         <p className="rounded-xl bg-dashboard-soft p-3 text-sm font-semibold text-dashboard-blue">Prototype checkout: No payment will be taken</p>
         <p className="text-xs text-dashboard-muted">Prototype access and lesson progress are saved in this browser for your student identity. They are device-local and do not verify entitlement or project readiness.</p>
         {error && <p role="alert">Allow browser storage and try again to save demo access.</p>}
-        <button type="button" className={primary + " w-full"} onClick={() => setError(!demo.mark("acquired"))}>Complete Demo Checkout<Icon name="arrow" className="size-4" /></button>
+        <button type="button" className={primary + " w-full"} onClick={async () => setError(!await demo.checkout(total))}>Complete Demo Checkout<Icon name="arrow" className="size-4" /></button>
       </Entrance>
     </div>
   </>;

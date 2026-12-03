@@ -1,12 +1,12 @@
 "use client";
 
+import { PackageForm } from "@/components/packages/forms";
 import { useDemoCourse } from "./demo-course-progress";
 import Link from "next/link";
 import Image from "next/image";
 import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { Icon } from "@/components/landing/icon";
-import { DashboardLink } from "../dashboard/dashboard-card";
 import { Entrance, panel } from "../dashboard/overview-motion";
 import type { AssignedCourse, LearningActivity } from "./learning-data";
 
@@ -21,17 +21,32 @@ type Tile = {
   activity?: Course; status?: Status; accessible?: boolean; packageId?: string | null; offer?: PackageOffer;
 };
 
-const statusLabel = { not_started: "Not Started", in_progress: "In Progress", completed: "Completed" };
+const actionStyle = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl bg-dashboard-blue px-3.5 py-2 text-sm font-semibold text-white hover:brightness-95 focus-visible:outline-dashboard-blue";
 const rank = { not_started: 0, in_progress: 1, completed: 2 };
 const control = "min-w-0 rounded-xl border border-dashboard-line bg-white px-4 py-2.5 text-sm focus-visible:outline-dashboard-blue";
 
-function CourseCard({ tile, index, assessed, signedIn, studentKey, lessons, onOpen }: { studentKey: string | null; lessons: string[]; tile: Tile; index: number; assessed: boolean; signedIn: boolean; onOpen: (course: Course) => void }) {
+function CourseCard({ localCheckout, tile, index, assessed, signedIn, studentKey, lessons, onOpen }: { localCheckout: boolean; studentKey: string | null; lessons: string[]; tile: Tile; index: number; assessed: boolean; signedIn: boolean; onOpen: (course: Course) => void }) {
   const reduced = useReducedMotion();
   const demo = useDemoCourse(studentKey, tile.key, lessons);
   const demoLabel = lessons.length && demo.completed.length === lessons.length ? "Completed" : demo.started ? "Continue Learning" : "Start Course";
   const { activity, status } = tile;
   const canBuy = signedIn && tile.offer?.active && Number(tile.offer.price) > 0;
   const label = status === "completed" ? "Completed" : status === "in_progress" ? "Continue Learning" : "Start Course";
+  const checkoutPath = "/student/checkout/" + tile.key;
+  const assessmentRequired = !assessed || !activity;
+  function courseAction() {
+    if (demo.acquired) return <Link className={actionStyle} href={"/student/courses/" + tile.key}>{demoLabel}</Link>;
+    if (tile.accessible) {
+      if (assessmentRequired) return <Link className={actionStyle} href="/student/assessment">Start Course</Link>;
+      return <button className={actionStyle} onClick={() => onOpen(activity)}>{label}</button>;
+    }
+    if (tile.pricePence !== undefined) {
+      if (localCheckout) return <PackageForm action="local-student" label="Buy Course" destination={checkoutPath} buttonClassName={actionStyle} />;
+      return <Link className={actionStyle} prefetch={false} href={checkoutPath}>Buy Course</Link>;
+    }
+    if (canBuy) return <Link className={actionStyle} href="/student/packages">Buy</Link>;
+    return <button disabled className={actionStyle + " opacity-50"}>Buy</button>;
+  }
   return <motion.article id={activity ? 'course-' + activity.id : undefined}
     layout={reduced ? false : "position"} initial={reduced ? false : { opacity: 0, y: 8 }}
     animate={{ opacity: 1, y: 0, transition: { duration: reduced ? 0 : .22, delay: reduced ? 0 : Math.min(index, 5) * .025 } }}
@@ -42,42 +57,35 @@ function CourseCard({ tile, index, assessed, signedIn, studentKey, lessons, onOp
         sizes="(min-width: 1280px) 360px, (min-width: 1024px) 30vw, (min-width: 768px) 50vw, 100vw"
         className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.035]" />
     </div>
-    <div className="flex-1 p-4">
-      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-        <span className={'rounded-md px-2 py-1 ' + (tile.kind === 'Mandatory' ? 'bg-dashboard-soft text-dashboard-blue' : 'bg-section text-dashboard-muted')}>{tile.kind}</span>
-        <span className="text-dashboard-muted">{tile.category}</span>
-        {tile.rating && <span className="ml-auto" aria-label={tile.rating + " out of 5 stars"}><span aria-hidden="true" className="text-amber-600">★</span> {tile.rating.toFixed(1)}</span>}
+    <div className="flex flex-1 flex-col px-4 pt-4">
+      <div className="flex items-center gap-2 text-xs font-semibold">
+        <span className={'shrink-0 rounded-md px-2 py-1 ' + (tile.kind === 'Mandatory' ? 'bg-dashboard-soft text-dashboard-blue' : 'bg-section text-dashboard-muted')}>{tile.kind}</span>
+        <span className="truncate text-dashboard-muted" title={tile.category}>{tile.category}</span>
+        {tile.rating !== undefined && <span className="ml-auto shrink-0" aria-label={`Prototype rating: ${tile.rating} out of 5`}><span aria-hidden="true" className="text-amber-600">★</span> {tile.rating.toFixed(1)}</span>}
       </div>
-      <h2 className="mt-3 text-base font-semibold tracking-tight">{tile.title}</h2>
-      <p className="mt-2 text-sm leading-6 text-dashboard-muted">{tile.description}</p>
+      <h2 className="mt-3 line-clamp-2 min-h-12 text-lg leading-6 font-semibold tracking-tight">{demo.acquired && tile.accessible ? (
+        assessmentRequired ? <Link href="/student/assessment" title="Open assigned activity" className="hover:underline">{tile.title}</Link> :
+          <button type="button" onClick={() => onOpen(activity)} title="Open assigned activity" className="text-left hover:underline">{tile.title}</button>
+      ) : tile.title}</h2>
+      <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 text-dashboard-muted">{tile.description}</p>
+      <div className="mt-auto flex min-h-12 items-center justify-between gap-2 py-3 text-xs text-dashboard-muted">
+        {!!lessons.length && <span className="inline-flex items-center gap-1.5"><Icon name="learning" className="size-4 shrink-0 text-dashboard-blue" />
+          {demo.acquired ? `${demo.completed.length}/${lessons.length} completed` : `${lessons.length} lessons`}
+        </span>}
+        {tile.students !== undefined && <span aria-label={`${tile.students} prototype students`}>{tile.students.toLocaleString("en-GB")} students</span>}
+        {tile.pricePence === undefined && !tile.accessible && <span>{canBuy ? "Purchase through " + tile.offer?.name + "." : signedIn ? "Package checkout is not available." : "Sign in to view package access."}</span>}
+      </div>
     </div>
-    <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-dashboard-line p-4">
-      <div className="text-xs leading-5 text-dashboard-muted">
-        {tile.students !== undefined && <p>{tile.students.toLocaleString("en-GB")} students</p>}
-        {demo.acquired ? <p>Prototype course · {demo.completed.length}/{lessons.length} lessons</p> : status && <p>{statusLabel[status]}</p>}
-      </div>
-      {tile.pricePence !== undefined && <strong className="ml-auto text-sm text-dashboard-blue">{formatDemoPrice(tile.pricePence)}</strong>}
-      {demo.acquired && <DashboardLink primary href={"/student/courses/" + tile.key}>{demoLabel}</DashboardLink>}
-      {demo.acquired && !tile.accessible ? null : tile.accessible && (!assessed || !activity) ? <DashboardLink href="/student/assessment">Start Course</DashboardLink> :
-        tile.accessible && activity ? <button type="button" onClick={() => onOpen(activity)}
-          className="inline-flex items-center gap-2 rounded-xl bg-dashboard-blue px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95 focus-visible:outline-dashboard-blue motion-safe:transition motion-safe:duration-200">
-          {label}<Icon name="arrow" className="size-4" />
-        </button> : tile.pricePence !== undefined ? <motion.span whileHover={reduced ? undefined : { y: -2 }} transition={{ duration: .18 }}>
-          <Link href={'/student/checkout/' + tile.key} prefetch={false} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:transition-colors">
-            Buy Course<Icon name="arrow" className="size-4" />
-          </Link>
-        </motion.span> : canBuy ? <DashboardLink primary href="/student/packages">Buy</DashboardLink> :
-          <button type="button" disabled className="rounded-xl bg-dashboard-soft px-4 py-2.5 text-sm font-semibold text-dashboard-muted">Buy</button>}
-      {tile.pricePence === undefined && !tile.accessible && <p className="w-full text-xs text-dashboard-muted">{tile.kind === "Optional"
-        ? "Individual checkout is not offered." : canBuy ? "Purchase through " + tile.offer?.name + "." :
-          signedIn ? "Package checkout is not available." : "Sign in to view package access."}</p>}
+    <footer className="mx-4 flex items-center justify-between gap-2 border-t border-dashboard-line py-3">
+      <span className="font-semibold tabular-nums text-dashboard-ink">{tile.pricePence !== undefined && formatDemoPrice(tile.pricePence)}</span>
+      {courseAction()}
     </footer>
   </motion.article>;
 }
 
-export function CourseCatalogue({ courses, packages, careerGoal, completed, percent, activityStatus, assessed, paidAccess, signedIn, studentKey = null, lessonIds = {}, onOpen }: {
+export function CourseCatalogue({ localCheckout, courses, packages, careerGoal, completed, percent, activityStatus, assessed, paidAccess, signedIn, studentKey = null, lessonIds = {}, onOpen }: {
   studentKey?: string | null; lessonIds?: Record<string,string[]>;
-  signedIn: boolean; assessed: boolean; courses: Course[]; packages: PackageOffer[]; careerGoal: string; completed: number; percent: number;
+  localCheckout: boolean; signedIn: boolean; assessed: boolean; courses: Course[]; packages: PackageOffer[]; careerGoal: string; completed: number; percent: number;
   activityStatus: (id: string) => Status; paidAccess: boolean; onOpen: (course: Course) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -127,9 +135,9 @@ export function CourseCatalogue({ courses, packages, careerGoal, completed, perc
       <select aria-label="Filter courses" value={filter} onChange={e => setFilter(e.target.value)} className={control}>
         {["All Courses", "Mandatory", "Optional"].map(item => <option key={item}>{item}</option>)}</select>
     </div>
-    <p className="text-xs text-dashboard-muted"><strong>Demo data</strong> · Course prices, ratings and student counts are illustrative. Buy Course opens a payment-free checkout preview.</p>
-    {visible.length ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-      {visible.map((tile, index) => <CourseCard studentKey={studentKey} lessons={lessonIds[tile.key] ?? []} key={tile.key} tile={tile} index={index} assessed={assessed} signedIn={signedIn} onOpen={onOpen} />)}
+    <p className="text-xs text-dashboard-muted"><strong>Prototype data</strong> · Course prices, ratings and student counts are illustrative. Buy Course opens a payment-free checkout preview.</p>
+    {visible.length ? <div className="grid auto-rows-fr gap-5 md:grid-cols-2 lg:grid-cols-3">
+      {visible.map((tile, index) => <CourseCard localCheckout={localCheckout} studentKey={studentKey} lessons={lessonIds[tile.key] ?? []} key={tile.key} tile={tile} index={index} assessed={assessed} signedIn={signedIn} onOpen={onOpen} />)}
     </div> : <p role="status" className={panel}>No courses match. Try another search or choose a different filter.</p>}
   </div>;
 }
