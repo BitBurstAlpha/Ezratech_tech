@@ -203,6 +203,21 @@ async function main() {
   await recordLearning({type:"completeActivity",id:courseId});
   assert.deepEqual((await readLearning(assignedStudent)).completedActivities,[courseId]);
   assert.equal((await readLearning(await login("emma"))).completedActivities.includes(courseId),false);
+  const credentials = {email: randomUUID() + "@example.test", password: "account-test-password"};
+  const registration = {...credentials, "first-name":"River", "last-name":"Student", "confirm-password":credentials.password, agreement:"on"};
+  assert.equal((await call("register-student", registration)).status,200);
+  const registered = await session();
+  assert.equal(registered.name,"River Student");
+  assert.equal((await readLearning(registered.user)).assessmentComplete,false);
+  await recordLearning({type:"completeAssessment", answers:{data:1,analysis:0,communication:2,delivery:1}, evidenceProvided:true});
+  assert.equal((await call("register-student", {...registration,email:"second-" + credentials.email})).status,200);
+  assert.equal((await readLearning((await session()).user)).assessmentComplete,false);
+  cookieJar.clear();
+  assert.equal((await call("login-student", {...credentials,password:"wrong"})).status,400);
+  assert.equal(await session(),null);
+  assert.equal((await call("login-student", {...credentials,email:credentials.email.toUpperCase()})).status,200);
+  assert.equal((await session()).user,registered.user);
+  assert.equal((await readLearning(registered.user)).assessmentComplete,true);
   console.log("Package integration checks passed with PostgreSQL and mocked Sandbox responses.");
 }
 main().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>database().end());

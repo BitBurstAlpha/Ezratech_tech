@@ -18,9 +18,11 @@
     "test:workspaces": "node scripts/test-workspaces.cjs",
     "test:sme-messages": "node scripts/test-sme-messages.cjs",
     "test:packages": "node scripts/test-packages.cjs",
-    "test:database": "node scripts/test-database.mjs"
+    "test:database": "node scripts/test-database.mjs",
+    "test:certificates": "node scripts/test-certificates.cjs"
   },
   "dependencies": {
+    "@react-pdf/renderer": "^4.9.2",
     "motion": "^14.14.0",
     "next": "16.3.8",
     "postgres": "^3.4.7",
@@ -29,7 +31,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

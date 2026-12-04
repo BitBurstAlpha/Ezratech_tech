@@ -51,9 +51,10 @@ export function OverviewJourney({
   const [choice, setChoice] = useState<number | null>(null);
   const reduced = useReducedMotion();
   const selected = choice ?? current;
-  const percent = Math.round((current / (stages.length - 1)) * 100);
+  const percent = Math.round((completed.filter(Boolean).length / stages.length) * 100);
   const status = (i: number) =>
-    completed[i] ? "Completed" : i === current ? "Current" : "Locked";
+    completed[i] ? "Completed" : i === current ? "Current" :
+      stages[i].label === "Learning" && completed[1] ? "Available" : "Locked";
   return (
     <Entrance order={1} className={panel}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -103,9 +104,9 @@ export function OverviewJourney({
                 name={
                   status(i) === "Completed"
                     ? "check"
-                    : i === current
-                      ? icon
-                      : "lock"
+                    : status(i) === "Locked"
+                      ? "lock"
+                      : icon
                 }
                 className="size-5"
               />

@@ -18,6 +18,7 @@ type Step = [title: string, label: string, href: string];
 export function StudentOverview() {
   const {
     progress,
+    learningPlanUnlocked,
     learningComplete,
     projectsUnlocked,
     workspaceUnlocked,
@@ -27,8 +28,8 @@ export function StudentOverview() {
   const verified = experienceVerified(progress);
   const completedStages = [
     progress.profileComplete,
-    progress.assessmentComplete,
-    learningComplete,
+    learningPlanUnlocked,
+    learningPlanUnlocked && learningComplete,
     projectsUnlocked,
     progress.projectCompletion.smeApproved,
     verified,
@@ -76,7 +77,7 @@ export function StudentOverview() {
       "Select student identity",
       "/demo#payment-demo",
     ];
-  else if (!progress.assessmentComplete)
+  else if (!learningPlanUnlocked)
     next = [
       "Complete your skills assessment",
       "Start Assessment",

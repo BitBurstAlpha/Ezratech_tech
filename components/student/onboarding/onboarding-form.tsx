@@ -10,6 +10,7 @@ import { blankExperience, descriptions, experienceTypes, goals, headings, roles,
 
 import { useDemoProgress } from "../progress/demo-progress";
 
+import { saveOnboardingSummary } from "@/app/student/profile/actions";
 import { useStudentIdentity } from "../dashboard/student-identity";
 
 const initialProfile = { firstName: "", lastName: "", status: "", city: "", country: "", linkedIn: "", institution: "", degree: "", subject: "", level: "", startYear: "", graduationYear: "", studying: false, roles: [] as string[], goal: "", goalDetails: "", hasExperience: "" as "" | "yes" | "no", skills: [] as string[], otherSkill: "" };
@@ -19,7 +20,12 @@ export function OnboardingForm({showSkills=false}:{showSkills?:boolean}) {
   const skillsOnly=showSkills && progress.profileComplete;
   const summary=useStudentIdentity();
   const [step, setStep] = useState(skillsOnly ? 4 : 0);
-  const [profile, setProfile] = useState(() => skillsOnly ? {...initialProfile,skills:summary.skills} : initialProfile);
+  const [profile, setProfile] = useState(() => {
+    if (skillsOnly) return {...initialProfile, skills:summary.skills};
+    if (summary.actor !== "student") return initialProfile;
+    const parts = summary.name.split(/\s+/);
+    return {...initialProfile, firstName: parts.slice(0,-1).join(" "), lastName: parts.at(-1) ?? ""};
+  });
   const [experiences, setExperiences] = useState<Experience[]>([blankExperience(1)]);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -40,13 +46,25 @@ export function OnboardingForm({showSkills=false}:{showSkills?:boolean}) {
   function update<K extends keyof typeof initialProfile>(key: K, value: typeof initialProfile[K]) { setProfile(current => ({ ...current, [key]: value })); setError(""); }
   function toggle(key: "roles" | "skills", value: string) { setProfile(current => ({ ...current, [key]: current[key].includes(value) ? current[key].filter(item => item !== value) : [...current[key], value] })); setError(""); }
   function updateExperience<K extends keyof Omit<Experience, "id">>(id: number, key: K, value: Experience[K]) { setExperiences(current => current.map(item => item.id === id ? { ...item, [key]: value } : item)); }
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step === 1 && Number(profile.graduationYear) < Number(profile.startYear)) { setError("Graduation year must be the same as or later than your start year."); return; }
     if (step === 2 && (!profile.roles.length || !profile.goal)) { setError("Choose at least one role and your main goal to continue."); return; }
     if (step === 3 && !profile.hasExperience) { setError("Please choose Yes or No to continue."); return; }
     setError("");
-    if (step === 4) { dispatch({ type: "completeOnboarding", profile: { name: skillsOnly ? summary.name : [profile.firstName.trim(), profile.lastName.trim()].filter(Boolean).join(" "), careerGoal: skillsOnly ? summary.careerGoal : profile.roles.join(", ") || profile.goal, skills: [...new Set([...profile.skills, profile.otherSkill.trim()].filter(Boolean))] } }); router.push("/student/dashboard"); return; }
+    if (step === 4) {
+      const updated = { name: skillsOnly ? summary.name : [profile.firstName.trim(), profile.lastName.trim()].join(" "),
+        careerGoal: skillsOnly ? summary.careerGoal : profile.roles.join(", ") || profile.goal,
+        skills: [...new Set([...profile.skills, profile.otherSkill.trim()].filter(Boolean))] };
+      if (summary.actor === "student") {
+        try { await saveOnboardingSummary(updated, summary.user ?? ""); }
+        catch { setError("Your profile could not be saved. Please try again."); return; }
+      } else {
+        await dispatch({ type: "completeOnboarding", profile: updated });
+      }
+      router.push("/student/dashboard");
+      return;
+    }
     setStep(current => current + 1);
   }
   function back() { setError(""); setStep(current => Math.max(0, current - 1)); }

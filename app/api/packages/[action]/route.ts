@@ -1,3 +1,4 @@
+import { studentAccount, AccountInputError } from "@/lib/student-profile/account";
 import { manageLearning, AdministrationInputError } from "@/lib/learning/administration";
 import { updateLearning } from "@/lib/learning/store";
 import { NextResponse } from "next/server";
@@ -15,6 +16,13 @@ export async function POST(request: Request, context: RouteContext<"/api/package
     const form = await request.formData();
     const field = (key: string) => String(form.get(key) ?? "");
     const id = field("id");
+    if (action === "register-student" || action === "login-student") {
+      if ((process.env.DEMO_SESSION_SECRET?.length ?? 0) < 32) return error("Student sign-in is unavailable.", 503);
+      const register = action === "register-student";
+      const space = await studentAccount(form, register);
+      await issue("student", space);
+      return NextResponse.json({ scope: space + "/student", url: register ? "/student/onboarding" : "/student/dashboard" });
+    }
     if (action === "session") {
       if (!presenterAllowed(field("key"))) return error("Enter the private presenter key.", 403);
       const actor = field("actor") as Actor;
@@ -78,6 +86,7 @@ export async function POST(request: Request, context: RouteContext<"/api/package
     }
     return error("Unknown package action.",404);
   } catch (cause) {
+    if (cause instanceof AccountInputError) return error(cause.message,400);
     if (cause instanceof AdministrationInputError) return error(cause.message,400);
     if (cause instanceof CourseAccessDenied) return error("Course access required.",403);
     if (cause instanceof CheckoutNotice) return error(cause.message,409);

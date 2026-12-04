@@ -27,7 +27,7 @@ const control = "min-w-0 rounded-xl border border-dashboard-line bg-white px-4 p
 
 function CourseCard({ localCheckout, tile, index, assessed, signedIn, studentKey, lessons, onOpen }: { localCheckout: boolean; studentKey: string | null; lessons: string[]; tile: Tile; index: number; assessed: boolean; signedIn: boolean; onOpen: (course: Course) => void }) {
   const reduced = useReducedMotion();
-  const demo = useDemoCourse(studentKey, tile.key, lessons);
+  const demo = useDemoCourse(studentKey, tile.key);
   const demoLabel = lessons.length && demo.completed.length === lessons.length ? "Completed" : demo.started ? "Continue Learning" : "Start Course";
   const { activity, status } = tile;
   const canBuy = signedIn && tile.offer?.active && Number(tile.offer.price) > 0;
