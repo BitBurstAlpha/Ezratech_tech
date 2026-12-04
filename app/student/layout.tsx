@@ -1,4 +1,7 @@
 import { headers } from "next/headers";
+import { practiceCourses } from "@/lib/certificates/store";
+import { developmentGeneration } from "@/lib/certificates/session";
+import { PracticeProvider } from "@/components/student/learning-plan/demo-course-progress";
 import { CourseSessionReset } from "@/components/student/learning-plan/course-session-reset";
 import type { ReactNode } from "react";
 import { session } from "@/lib/packages/session";
@@ -10,15 +13,14 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   const student = identity?.role === "student" ? identity : null;
   const saved = student ? await readProfile(student.user).catch(() => null) : null;
   const sections = saved?.profile.sections;
-  const local = process.env.NODE_ENV === "development" && !process.env.NETLIFY && !process.env.CONTEXT &&
-    process.env.EZRA_COURSE_RESET !== "false" && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test((await headers()).get("host") ?? "");
-  const generation = local && process.env.EZRA_COURSE_DEV_SESSION;
+  const generation = developmentGeneration((await headers()).get("host"));
+  const courses = student ? practiceCourses(generation ?? "persistent", student.user) : {};
   return <StudentIdentityProvider
-    student={student && { actor: student.actor, name: student.name }}
+    student={student && { actor: student.actor, name: student.name, user: student.user }}
     saved={sections && {
       name: sections.Overview[0]["Full name"],
       careerGoal: sections["Career Goals"][0]["Target role"] ?? "",
       skills: sections.Skills.map(row => row["Skill name"]),
     }}
-  >{generation ? <CourseSessionReset generation={generation}>{children}</CourseSessionReset> : children}</StudentIdentityProvider>;
+  ><PracticeProvider value={courses}>{generation ? <CourseSessionReset generation={generation}>{children}</CourseSessionReset> : children}</PracticeProvider></StudentIdentityProvider>;
 }

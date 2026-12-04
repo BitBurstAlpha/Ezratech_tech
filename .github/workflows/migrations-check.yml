@@ -35,6 +35,12 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/migrations/validate.py ${BASE:+"$BASE"}
+      - name: Create Supabase API roles on disposable PostgreSQL
+        run: |
+          psql "$TEST_DB" -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          SQL
       - name: Replay on disposable PostgreSQL and verify history
         run: |
           supabase db push --remote="$TEST_DB" --skip-vault --dry-run

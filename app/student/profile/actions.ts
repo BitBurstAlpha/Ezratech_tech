@@ -36,3 +36,19 @@ export async function saveProfile(
     };
   }
 }
+
+export async function saveOnboardingSummary(summary: {name: string; careerGoal: string; skills: string[]}, expectedUser: string) {
+  const who = await session();
+  if (who?.actor !== "student" || who.user !== expectedUser) throw Error("Student session changed.");
+  await database().begin(async tx => {
+    const [row] = await tx<{profile: Profile}[]>`select profile from ezra_profiles.student_profiles where user_id=${who.user} for update`;
+    const profile = row.profile;
+    profile.sections.Overview[0]["Full name"] = summary.name;
+    profile.sections["Career Goals"][0]["Target role"] = summary.careerGoal;
+    profile.sections.Skills = summary.skills.map(name => profile.sections.Skills.find(skill => skill["Skill name"] === name) ?? {"Skill name":name});
+    if (!summary.name.trim() || issue(profile)) throw Error("Invalid profile.");
+    await tx`update ezra_profiles.student_profiles set profile=${tx.json(profile)}, version=version+1 where user_id=${who.user}`;
+    await tx`update ezra_profiles.student_accounts set onboarded=true where id=${who.space}`;
+  });
+  revalidatePath("/student", "layout");
+}

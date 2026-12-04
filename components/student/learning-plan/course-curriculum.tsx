@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Entrance, Fill, panel } from "../dashboard/overview-motion";
 import { Icon } from "@/components/landing/icon";
-import { useDemoCourse } from "./demo-course-progress";
-import { useStudentIdentity } from "../dashboard/student-identity";
+import { PracticeContext, useDemoCourse } from "./demo-course-progress";
+import { savePractice } from "@/lib/certificates/actions";
+import { useRouter } from "next/navigation";
 import { CompletionDialog } from "./completion-dialog";
-import type { CourseCertificate } from "./demo-course-progress";
+import type { Certificate } from "@/lib/certificates/types";
 import { demoCatalogue, type DemoCourse } from "./demo-catalogue";
 import type { CourseModule, Lesson } from "./curriculum/types";
 
@@ -30,40 +31,39 @@ export function LessonPanel({ lesson, done, finish, next }: { lesson: Lesson; do
 
 export function Curriculum({ course, modules, student, initialLesson = "" }: { initialLesson?: string; course: DemoCourse; modules: CourseModule[]; student: string }) {
   const lessons = modules.flatMap(module => module.lessons);
-  const demo = useDemoCourse(student, course.key, lessons.map(lesson => lesson.id));
+  const demo = useDemoCourse(student, course.key);
   const [expanded, setExpanded] = useState<number[]>([Math.max(0, modules.findIndex(module => module.lessons.some(lesson => lesson.id === initialLesson)))]);
   const [active, setActive] = useState(initialLesson);
-  const { name } = useStudentIdentity();
-  const [dialog, setDialog] = useState<"congratulations" | "certificate">("congratulations");
-  const [certificate, setCertificate] = useState<CourseCertificate | null>(null);
-  const nextCourse = demoCatalogue[demoCatalogue.findIndex(item => item.key === course.key) + 1];
-  const nextAccess = useDemoCourse(student, nextCourse?.key ?? "");
-  const { acquired, started, start } = demo;
-  useEffect(() => {
-    if (initialLesson && acquired && !started) start();
-  }, [initialLesson, acquired, started, start]);
+  const router = useRouter();
+  const [certificate, setCertificate] = useState<Certificate | null>(null);
+  const preview = "/student/courses/" + course.key + "/certificate";
+  const courses = useContext(PracticeContext);
+  const nextCourse = demoCatalogue.slice(demoCatalogue.findIndex(item => item.key === course.key) + 1)
+    .find(item => !courses[item.key]?.certificate);
   const [error, setError] = useState(false);
+  const { acquired, started } = demo;
+  useEffect(() => {
+    if (active && acquired && !started) {
+      void savePractice(student, course.key, { type: "start" }).catch(() => setError(true));
+    }
+  }, [active, acquired, started, student, course.key]);
   const reduced = useReducedMotion();
   const percent = Math.round(100 * demo.completed.length / lessons.length);
-  async function finish(lessonId?: string) {
+  async function finish(lesson: string) {
     try {
-      const result = await demo.recordCompletion(name, lessonId);
-      if (result.certificate && (result.finalLesson || !lessonId)) {
-        setDialog(result.finalLesson ? "congratulations" : "certificate");
-        setCertificate(result.certificate);
-      }
+      const result = await savePractice(student, course.key, { type: "lesson", lesson });
+      if (result.issued) setCertificate(result.record.certificate);
       setError(false);
     } catch { setError(true); }
   }
   function open(lesson: Lesson) {
-    if (!demo.start()) { setError(true); return; }
     setError(false);
     setActive(lesson.id);
     const index = modules.findIndex(module => module.lessons.includes(lesson));
     setExpanded(current => current.includes(index) ? current : [...current, index]);
     requestAnimationFrame(() => document.getElementById("lesson-" + lesson.id)?.focus());
   }
-  if (!demo.acquired) return <section className={panel}><h2 className="font-semibold">{course.title}</h2><p className="my-3 text-sm">Complete demo checkout to access these practice lessons on this device.</p><Link className="text-dashboard-blue underline" href={"/student/checkout/" + course.key}>Open demo checkout</Link></section>;
+  if (!demo.acquired) return <section className={panel}><h2 className="font-semibold">{course.title}</h2><p className="my-3 text-sm">Complete demo checkout to access these practice lessons in your prototype session.</p><Link className="text-dashboard-blue underline" href={"/student/checkout/" + course.key}>Open demo checkout</Link></section>;
   return <div className="space-y-5">
     <Link className="text-sm font-semibold text-dashboard-blue" href="/student/learning-plan">← Back to Learning Plan</Link>
     <Entrance className={panel}><div className="grid items-start gap-5 sm:grid-cols-[minmax(10rem,30%)_1fr]">
@@ -74,11 +74,11 @@ export function Curriculum({ course, modules, student, initialLesson = "" }: { i
     </div><div className="mt-5 flex flex-wrap items-center gap-4 border-t border-dashboard-line pt-4">
       <div className="min-w-40 flex-1"><p aria-live="polite" className="mb-2 text-sm font-semibold">{percent}% · {demo.completed.length} of {lessons.length} lessons completed</p>
         <div role="progressbar" aria-label="Practice course progress" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-section"><Fill value={percent} /></div></div>
-      <button className={percent === 100 ? "rounded-xl bg-green-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-800" : button} disabled={percent !== 100} onClick={() => finish()}>
+      <button className={percent === 100 ? "rounded-xl bg-green-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-800" : button} disabled={!demo.certificate} onClick={() => router.push(preview)}>
         {percent !== 100 && <Icon name="lock" className="mr-2 inline size-4" />}Get My Certificate</button></div>
     </Entrance>
-    <p className="text-xs text-dashboard-muted">Prototype educational material. Progress is stored on this device for your student identity. Practice completion is separate from verified learning and project readiness.</p>
-    {error && <p role="alert">Your browser could not save progress. Allow browser storage and retry.</p>}
+    <p className="text-xs text-dashboard-muted">Prototype educational material. Progress is stored in your prototype session for your student identity. Practice completion is separate from verified learning and project readiness.</p>
+    {error && <p role="alert">Your lesson progress could not be saved. Please try again.</p>}
     {modules.map((module,i) => <section key={module.title} className={panel}>
       <h3><button aria-expanded={expanded.includes(i)} aria-controls={"module-"+i} className="flex w-full flex-wrap items-center justify-between gap-2 text-left font-semibold" onClick={() => setExpanded(current => current.includes(i) ? current.filter(n => n !== i) : [...current,i])}>
         <span>{i+1}. {module.title}</span><span className="text-xs text-dashboard-blue">{module.lessons.filter(l => demo.completed.includes(l.id)).length} / {module.lessons.length} lessons {expanded.includes(i) ? "▴" : "▾"}</span></button></h3>
@@ -92,7 +92,7 @@ export function Curriculum({ course, modules, student, initialLesson = "" }: { i
             {active === lesson.id && <LessonPanel key={lesson.id} lesson={lesson} done={done} finish={() => finish(lesson.id)} next={next && (() => open(next))} />}</li>;
         })}</ul>
       </motion.div>}</AnimatePresence></section>)}
-    {certificate && <CompletionDialog record={certificate} course={course} mode={dialog} view={() => setDialog("certificate")}
-      close={() => setCertificate(null)} next={nextCourse && (nextAccess.acquired ? "/student/courses/" : "/student/checkout/") + nextCourse.key} />}
+    {certificate && <CompletionDialog record={certificate} course={course} preview={preview}
+      close={() => setCertificate(null)} next={nextCourse && (courses[nextCourse.key] ? "/student/courses/" : "/student/checkout/") + nextCourse.key} />}
   </div>;
 }

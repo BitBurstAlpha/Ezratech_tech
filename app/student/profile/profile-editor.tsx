@@ -1,4 +1,5 @@
 "use client";
+import { MyCertificates } from "@/components/student/learning-plan/my-certificates";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
@@ -407,6 +408,7 @@ export function ProfileEditor({
               </motion.section>
             </>
           )}
+          {!view && tab === "Overview" && <MyCertificates />}
           <dialog
             ref={dialog}
             aria-labelledby="remove-record-title"

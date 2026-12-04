@@ -88,7 +88,7 @@ project and candidate providers. Shared state is held in React and persisted in 
 `ezratech-demo:shared-state:v1`; refresh restores progress before mounting the
 journey screens. Reset removes only localStorage keys beginning with
 `ezratech-demo:` if any exist, and never clears other browser storage. Passwords
-entered on registration forms are not retained.
+are never stored in plaintext. Student registration saves a salted password hash, the student profile and a learning plan together in PostgreSQL. Email/password sign-in restores the same student ID and assessment progress. Apply the student account migration with the other migrations before releasing this registration flow.
 
 Run `npm run test:demo` to check all scenario gates, cancellation behaviour,
 reset scope, baseline state, mock credentials and route availability. This also
@@ -165,17 +165,15 @@ Package configuration applies across the demo. The seeded SME service package en
 
 The presenter key can select every demo identity and edit package configuration. The mechanism is unsuitable for real customers. Authenticated students’ required courses, reassessment and readiness use a server-owned per-student demo record. Marketplace pages and the interest submission recheck the signed student session and this record. Configured sessions persist all learning records in PostgreSQL. Student writes use the signed identity and serialize on the plan row. Only the expressly selected offline learning fixture uses process memory and resets on restart. Other project lifecycle screens continue to use editable local demo data and fictional examples. Legacy browser progress can be previewed, but cannot grant authenticated access. PayPal credentials, purchase authority and paid activity mutation checks stay on the server. Payment recovery runs when the buyer revisits checkout in their original session. Background reconciliation, refunds, customer account recovery and production billing are outside this prototype.
 
-Prototype course checkout saves the receipt and course access together in browser storage for the signed student and selected course. Each reference is generated locally from a cryptographic UUID and checked against receipts in that browser under a Web Lock. References are device-local and can coincide across devices. They do not form a centrally guaranteed business order sequence. Earlier enrolments retain access without a historical receipt.
+Prototype checkout, lesson acknowledgements and certificates use a separate SQLite store under the server's temporary directory. Use Node 22.13 or later. Each student-course record belongs to a signed student identity. The final lesson transaction snapshots the saved profile name (or session name), catalogue details, curriculum duration and UTC completion time, and issues one UUID-based certificate reference. The curriculum, My Certificates and the printable PDF use that record. Legacy device receipts can restore free demo enrolment. Students must record the lessons on the server to earn a certificate.
 
 ### Local prototype learning reset
 
-Each `npm run dev` launch generates a non-secret identifier inherited by the Next development workers. On the first student-page visit for that launch, the browser removes only keys under `ezra:prototype-course:v1:` and records the identifier before mounting the course UI. Receipts, enrolment, lesson markers and sample certificates live in that namespace. Refreshes and hot reloads retain the identifier. This reset applies only on loopback development hosts, outside Netlify. Set `EZRA_COURSE_RESET=false` in `.env.local` before starting the server to retain learning data between runs. The reset performs no database operations and preserves authentication cookies, verified learning, payment data and unrelated storage.
-
-Manual completion of the final lesson records the student's display name, completion timestamp and a device-local prototype certificate reference. Existing six-lesson completions from older versions retain access to a sample certificate with an unavailable historical completion date.
+Each local `npm run dev` launch selects a fresh practice generation. Refreshes and hot reloads share it. The existing browser cleanup removes only legacy keys under `ezra:prototype-course:v1:`. Generation switching applies on loopback development hosts outside Netlify. Set `EZRA_COURSE_RESET=false` to use the same practice records between runs. Real entitlements, payments, profile data and Marketplace eligibility use their existing stores. The SQLite store is host-local and temporary. A persistent deployment needs a shared storage adapter.
 
 ### Verification
 
-Run `npm run build`, `npm run lint` and the existing `test:learning`, `test:workspaces` and `test:demo` scripts. The package suite exercises the actual POST handlers and restricted PostgreSQL transactions with mocked PayPal responses. Create a disposable local database named `ezra_package_test` on a fresh PostgreSQL cluster, apply the migration, then run:
+Run `npm run build`, `npm run lint` and the existing `test:learning`, `test:workspaces` and `test:demo` scripts. The package suite exercises the actual POST handlers and restricted PostgreSQL transactions with mocked PayPal responses. Create a disposable local database named `ezra_package_test` on a fresh PostgreSQL cluster, create the Supabase-compatible roles `anon` and `authenticated` if needed, apply the SQL files in `supabase/migrations` in order, then run:
 
 ```sh
 PACKAGE_TEST_DATABASE_URL=postgresql://ezra_checkout@127.0.0.1:5432/ezra_package_test npm run test:packages

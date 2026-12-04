@@ -25,7 +25,7 @@ function SidebarNavigation({
   activePath: string;
   onLocked: (message: string) => void;
 }) {
-  const { projectsUnlocked, workspaceUnlocked, progress } = useDemoProgress();
+  const { learningPlanUnlocked, projectsUnlocked, workspaceUnlocked, progress } = useDemoProgress();
   const { records } = useSMEWorkspaces();
   const unread = studentId
     ? (records[studentProjectAssignments[studentId].projectId]?.unread
@@ -41,6 +41,7 @@ function SidebarNavigation({
               : item.label === "My Workspace"
                 ? !workspaceUnlocked
                 : false;
+          const learningLocked = item.href === "/student/learning-plan" && !learningPlanUnlocked;
           const className = `flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm font-medium ${item.href === activePath ? "bg-blue-light text-primary" : "text-muted hover:bg-section hover:text-ink"}`;
           const content = (
             <>
@@ -54,7 +55,7 @@ function SidebarNavigation({
                   {unread}
                 </span>
               )}
-              {locked && <Icon name="lock" className="h-3.5 w-3.5" />}
+              {(locked || learningLocked) && <Icon name="lock" className="h-3.5 w-3.5" />}
             </>
           );
           return locked ? (
@@ -86,6 +87,7 @@ function SidebarNavigation({
               }
               prefetch={false}
               onClick={onNavigate}
+              aria-label={learningLocked ? "Learning Plan locked" : undefined}
               aria-current={item.href === activePath ? "page" : undefined}
               className={className}
             >

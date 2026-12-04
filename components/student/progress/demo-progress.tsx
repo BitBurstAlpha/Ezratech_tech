@@ -10,10 +10,10 @@ import { postPackage } from "@/components/packages/forms";
 
 type Role = "student" | "sme" | "admin";
 type Save = (action: ProgressAction, answers?: ReadinessAnswers) => Promise<boolean>;
-const ProgressContext = createContext<{ progress: DemoProgress; dispatch: Save; restoreLearning: (id: DemoScenarioId | "reset", key: string) => Promise<boolean>; actorRole?: Role } | null>(null);
+const ProgressContext = createContext<{ progress: DemoProgress; learningPlanUnlocked: boolean; dispatch: Save; restoreLearning: (id: DemoScenarioId | "reset", key: string) => Promise<boolean>; actorRole?: Role } | null>(null);
 
-export function DemoProgressProvider({ children, actorRole, initialLearning }: {
-  children: ReactNode; actorRole?: Role; initialLearning: LearningRecord | null;
+export function DemoProgressProvider({ children, actorRole, initialLearning, onboarded }: {
+  children: ReactNode; onboarded?: boolean; actorRole?: Role; initialLearning: LearningRecord | null;
 }) {
   const [local, setProgress, hydrated] = useDemoStoredState("progress", defaultDemoProgress, { syncTabs: true });
   const [record, setRecord] = useState(initialLearning);
@@ -21,6 +21,7 @@ export function DemoProgressProvider({ children, actorRole, initialLearning }: {
   const [error, setError] = useState("");
   const pending = useRef(Promise.resolve(true));
   const progress = { ...local, ...record };
+  if (onboarded !== undefined) { progress.studentRegistered = true; progress.profileComplete = onboarded; }
   progress.projectReady = projectsAccessible(progress);
   progress.projectAccessUnlocked = progress.projectReady;
 
@@ -42,6 +43,10 @@ export function DemoProgressProvider({ children, actorRole, initialLearning }: {
       });
       return true;
     };
+    if (action.type === "completeAssessment" && actorRole !== "student") {
+      setError("Sign in as a student to save your Skills Assessment.");
+      return Promise.resolve(false);
+    }
     const controlled = studentLearningActions.includes(action.type) || reviewerActions.includes(action.type);
     if (!controlled || (!actorRole && action.type !== "submitInterest")) return Promise.resolve(applyLocal());
     const save = async () => {
@@ -80,7 +85,7 @@ export function DemoProgressProvider({ children, actorRole, initialLearning }: {
     }
   }
   if (!hydrated) return <p role="status" className="p-5 text-sm text-muted">Restoring demo progress…</p>;
-  return <ProgressContext.Provider value={{ progress, dispatch, actorRole, restoreLearning }}>{error && <p role="alert" className="p-4">{error}</p>}{children}</ProgressContext.Provider>;
+  return <ProgressContext.Provider value={{ progress, learningPlanUnlocked: actorRole === "student" && record?.assessmentComplete === true, dispatch, actorRole, restoreLearning }}>{error && <p role="alert" className="p-4">{error}</p>}{children}</ProgressContext.Provider>;
 }
 export function useDemoProgress() {
   const context = useContext(ProgressContext);

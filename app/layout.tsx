@@ -31,7 +31,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} h-full font-sans antialiased`}
     >
-      <body className="min-h-full flex flex-col"><DemoProgressProvider key={JSON.stringify([buyer?.user, initialLearning])} actorRole={buyer?.role} initialLearning={initialLearning}><SMEProvider><SMEWorkspaceManagerProvider><SMEProjectProvider><SMECandidateProvider><DemoControlsProvider>{children}</DemoControlsProvider></SMECandidateProvider></SMEProjectProvider></SMEWorkspaceManagerProvider></SMEProvider></DemoProgressProvider></body>
+      <body className="min-h-full flex flex-col"><DemoProgressProvider key={JSON.stringify([buyer?.user, initialLearning])} onboarded={buyer?.actor === "student" ? buyer.onboarded : undefined} actorRole={buyer?.role} initialLearning={initialLearning}><SMEProvider><SMEWorkspaceManagerProvider><SMEProjectProvider><SMECandidateProvider><DemoControlsProvider>{children}</DemoControlsProvider></SMECandidateProvider></SMEProjectProvider></SMEWorkspaceManagerProvider></SMEProvider></DemoProgressProvider></body>
     </html>
   );
 }

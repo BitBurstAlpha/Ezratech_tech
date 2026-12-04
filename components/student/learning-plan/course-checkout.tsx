@@ -46,9 +46,9 @@ export function CourseCheckout({ course, student, firstLesson, summary }: { summ
             <div key={label} className={"flex justify-between gap-4 " + (label === "Subtotal" || label === "Total" ? "border-t border-dashboard-line pt-3 font-semibold" : "")}><dt>{label}</dt><dd className="tabular-nums">{formatDemoPrice(amount)}</dd></div>)}</dl>
         </section>
         <p className="rounded-xl bg-dashboard-soft p-3 text-sm font-semibold text-dashboard-blue">Prototype checkout: No payment will be taken</p>
-        <p className="text-xs text-dashboard-muted">Prototype access and lesson progress are saved in this browser for your student identity. They are device-local and do not verify entitlement or project readiness.</p>
-        {error && <p role="alert">Allow browser storage and try again to save demo access.</p>}
-        <button type="button" className={primary + " w-full"} onClick={async () => setError(!await demo.checkout(total))}>Complete Demo Checkout<Icon name="arrow" className="size-4" /></button>
+        <p className="text-xs text-dashboard-muted">Prototype access and lesson progress are saved for your student identity in the prototype learning session.</p>
+        {error && <p role="alert">Demo enrolment could not be saved. Please try again.</p>}
+        <button type="button" className={primary + " w-full"} onClick={async () => setError(!await demo.checkout())}>Complete Demo Checkout<Icon name="arrow" className="size-4" /></button>
       </Entrance>
     </div>
   </>;

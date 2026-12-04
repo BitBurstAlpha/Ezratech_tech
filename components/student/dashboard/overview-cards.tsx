@@ -12,12 +12,13 @@ import { ActionLink, Entrance, Fill, panel } from "./overview-motion";
 export function LearningSummary() {
   const {
     progress,
+    learningPlanUnlocked,
     learningPercent,
     learningCompletedCount,
     learningComplete,
     activityStatus,
   } = useDemoProgress();
-  const courses = progress.assessmentComplete
+  const courses = learningPlanUnlocked
     ? (progress.assignedCourses ?? developmentActivities)
     : [];
   const percent = courses.length ? learningPercent : 0;
@@ -88,7 +89,7 @@ export function LearningSummary() {
         </>
       ) : (
         <p className="text-sm text-dashboard-muted">
-          {progress.assessmentComplete
+          {learningPlanUnlocked
             ? "No courses assigned yet."
             : "Complete your skills assessment to see your assigned courses."}
         </p>

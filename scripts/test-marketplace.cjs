@@ -18,6 +18,7 @@ Module._load = function (name, ...args) {
 const { POST } = require("../app/api/packages/[action]/route.ts");
 const { recordLearning, loadLearningFixture } = require("../lib/learning/actions.ts");
 const { requireMarketplace } = require("../lib/learning/access.ts");
+const { requireCourseStudent } = require("../lib/learning/course-session.ts");
 const { session } = require("../lib/packages/session.ts");
 const { readLearning } = require("../lib/learning/store.ts");
 const { mockReassessment } = require("../components/student/assessment/development/development-data.ts");
@@ -46,9 +47,16 @@ async function run() {
   await locked("courses");
   await assert.rejects(() => loadLearningFixture("student-project-ready", "wrong"));
   await assert.rejects(() => recordLearning({ type: "replaceDemoProgress", progress: { projectReady: true } }));
+  const coursePath = "/student/courses/planning";
+  const planLocked = () => assert.rejects(() => requireCourseStudent(coursePath), { message: "/student/learning-plan" });
+  await planLocked();
   await assert.rejects(() => recordLearning({ type:"completeAssessment" }));
+  await assert.rejects(() => recordLearning({ type: "completeAssessment", answers: { data: 1 }, evidenceProvided: true }));
+  await planLocked();
   await assert.rejects(() => recordLearning({ type:"startActivity", id:"communication" }));
   await recordLearning({ type: "completeAssessment", answers: {data:1,analysis:0,communication:2,delivery:1}, evidenceProvided:true });
+  assert.equal((await requireCourseStudent(coursePath)).user, user);
+  await locked("courses");
   for (const id of ["communication", "updates"]) {
     await recordLearning({ type: "startActivity", id });
     await recordLearning({ type: "completeActivity", id });
@@ -73,6 +81,7 @@ async function run() {
   await recordLearning({ type: "submitInterest" });
   assert.equal((await readLearning(user)).interestSubmitted, true);
   await login("emma", "resume");
+  await planLocked();
   await locked("courses");
   await login("northstar", "resume");
   for (const operation of ["assign","course","create-course","create-package","edit","activity"]) {
@@ -83,6 +92,10 @@ async function run() {
   await locked("session");
   await login("alex", "resume");
   await requireMarketplace();
+  assert.equal((await requireCourseStudent(coursePath)).user, user);
+  await loadLearningFixture("student-development-needed", process.env.DEMO_PRESENTER_KEY);
+  assert.equal((await requireCourseStudent(coursePath)).user, user);
+  await locked("courses");
   const cookie = jar.get("ezra_package_session").value;
   jar.set("ezra_package_session", { value: cookie.replace(".alex.", ".emma.") });
   await locked("session");
