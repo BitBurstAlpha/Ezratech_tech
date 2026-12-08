@@ -2,7 +2,7 @@ import { studentAccount, AccountInputError } from "@/lib/student-profile/account
 import { manageLearning, AdministrationInputError } from "@/lib/learning/administration";
 import { updateLearning } from "@/lib/learning/store";
 import { NextResponse } from "next/server";
-import { actors, issue, localStudentAvailable, presenterAllowed, scenarioSpace, session, type Actor } from "@/lib/packages/session";
+import { actors, verifyStaff, issue, localStudentAvailable, presenterAllowed, scenarioSpace, session, type Actor } from "@/lib/packages/session";
 import { database } from "@/lib/packages/store";
 import { CheckoutNotice, fixture, settle, startCheckout } from "@/lib/packages/checkout";
 
@@ -22,6 +22,11 @@ export async function POST(request: Request, context: RouteContext<"/api/package
       const space = await studentAccount(form, register);
       await issue("student", space);
       return NextResponse.json({ scope: space + "/student", url: register ? "/student/onboarding" : "/student/dashboard" });
+    }
+    if (action === "admin-login") {
+      if (!verifyStaff(field("administrator"), field("key"))) return error("Invalid administrator credentials.", 403);
+      await issue("admin", "staff-" + field("administrator"));
+      return NextResponse.json({url:"/admin/students"});
     }
     if (action === "session") {
       if (!presenterAllowed(field("key"))) return error("Enter the private presenter key.", 403);

@@ -218,6 +218,69 @@ async function main() {
   assert.equal((await call("login-student", {...credentials,email:credentials.email.toUpperCase()})).status,200);
   assert.equal((await session()).user,registered.user);
   assert.equal((await readLearning(registered.user)).assessmentComplete,true);
+  const { listStudents, studentDetails } = require("../lib/admin/students.ts");
+  const { DELETE } = require("../app/api/admin/students/[id]/route.ts");
+  const deleteAccount = (confirmation, id=registered.space) => DELETE(new Request("http://localhost:3000/api/admin/students/"+id,{
+    method:"DELETE", headers:{origin:process.env.DEMO_APP_ORIGIN}, body:JSON.stringify({confirmation,operation:"permanent-delete"})
+  }),{params:Promise.resolve({id})});
+  const oldStudentCookie = [...cookieJar];
+  assert.equal((await call("register-student",registration)).status,400);
+  for (const role of ["student","northstar","admin"]) {
+    if (role !== "student") await login(role);
+    await assert.rejects(()=>listStudents("","",1), /NEXT_REDIRECT/);
+    await assert.rejects(()=>studentDetails(registered.space), /NEXT_REDIRECT/);
+    assert.equal((await deleteAccount("DELETE")).status,403);
+  }
+  const key = randomUUID();
+  process.env.EZRA_STUDENT_ADMINS = JSON.stringify({integration:key});
+  assert.equal((await call("admin-login",{administrator:"integration",key:"wrong"})).status,403);
+  assert.equal((await call("admin-login",{administrator:"integration",key})).status,200);
+  assert.equal((await listStudents(credentials.email,"active",1)).rows.length,2);
+  assert.equal((await listStudents("River Student","",1)).rows.some(r=>r.id===registered.space),true);
+  const fixtureEmail = randomUUID()+"@example.test";
+  await sql`insert into ezra_profiles.student_accounts(id,email,salt,password_hash)
+    select gen_random_uuid(),i::text || ${fixtureEmail},'fixture','fixture' from generate_series(1,21) i`;
+  const first = await listStudents(fixtureEmail,"incomplete",1), second = await listStudents(fixtureEmail,"incomplete",2);
+  assert.equal(first.rows.length,20);
+  assert.equal(second.rows.length,1);
+  assert.ok(!first.rows.some(r=>r.id===second.rows[0].id));
+  await sql`update ezra_demo.learning_plans set interest_submitted=true where user_id=${registered.user}`;
+  await sql`insert into ezra_demo.orders(user_id,package_id,provider,amount,currency) values(${registered.user},'learning','paypal-sandbox',1,'GBP')`;
+  const details = await studentDetails(registered.space);
+  assert.equal(details.student.assessment_complete,true);
+  assert.equal(details.courses.length,3);
+  assert.ok(!JSON.stringify(details).includes("password_hash"));
+  assert.equal((await deleteAccount("delete")).status,400);
+  assert.deepEqual(await studentDetails(registered.space),details);
+  assert.equal((await deleteAccount("DELETE")).status,409);
+  assert.deepEqual(await studentDetails(registered.space),details);
+  await sql`update ezra_demo.learning_plans set interest_submitted=false where user_id=${registered.user}`;
+  assert.equal((await deleteAccount("DELETE")).status,409);
+  const target = (await listStudents("second-"+credentials.email,"",1)).rows[0];
+  const owner = target.id+"/student";
+  await sql`insert into ezra_demo.course_progress(user_id,activity_id,status) values(${owner},'planning','started')`;
+  const beforeDelete = await studentDetails(target.id);
+  await assert.rejects(sql.begin(async tx => {
+    const [result] = await tx`select ezra_profiles.delete_student_account(${target.id},'integration') as outcome`;
+    assert.equal(result.outcome,"deleted");
+    await tx`select 1/0`;
+  }),{code:"22012"});
+  assert.deepEqual(await studentDetails(target.id),beforeDelete);
+  assert.equal((await deleteAccount("DELETE",target.id)).status,200);
+  assert.equal((await deleteAccount("DELETE",target.id)).status,404);
+  assert.equal(await studentDetails(target.id),null);
+  assert.equal((await listStudents(target.email,"",1)).rows.length,0);
+  for (const table of ["ezra_profiles.student_profiles","ezra_demo.learning_plans","ezra_demo.course_assignments","ezra_demo.course_progress"]) {
+    assert.equal((await sql`select 1 from ${sql(table)} where user_id=${owner}`).length,0);
+  }
+  assert.equal((await call("login-student",{...credentials,email:target.email})).status,400);
+  const holdId = second.rows[0].id;
+  await sql`insert into ezra_profiles.student_practice_holds(student_id) values(${holdId}) on conflict do nothing`;
+  assert.equal((await deleteAccount("DELETE",holdId)).status,409);
+  cookieJar.clear();
+  for (const [name,value] of oldStudentCookie) cookieJar.set(name,value);
+  assert.equal((await session()).user,registered.user);
+  console.log("Student registration, listing, access, confirmation, retention, rollback and revocation checks passed.");
   console.log("Package integration checks passed with PostgreSQL and mocked Sandbox responses.");
 }
 main().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>database().end());

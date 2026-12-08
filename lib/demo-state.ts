@@ -8,7 +8,6 @@ import { defaultIssueReview, projectIssues } from "@/components/admin/monitoring
 import { learningComplete } from "@/components/student/progress/progress-state";
 import { projectCancelled } from "@/components/projects/closure/closure-data";
 
-export const adminDemoCredentials = { email: "admin@ezratech.demo", password: "Admin123!" };
 export const demoScenarios = [
   { id: "student-development-needed", title: "Student Needs Further Development", description: "Loads a student assessment result where additional learning and reassessment are required.", route: "/student/assessment/result", stage: "development" },
   { id: "student-project-ready", title: "Student Project Ready", description: "Student has completed assessment and learning and is ready for SME projects.", route: "/student/projects", stage: "ready" },

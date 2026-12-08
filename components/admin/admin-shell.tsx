@@ -1,11 +1,12 @@
 "use client";
+import { signOut } from "@/lib/learning/sign-out";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Brand } from "@/components/landing/brand";
 import { Icon } from "@/components/landing/icon";
 import { adminNavigation } from "./admin-data";
 function Navigation({ activeItem, onNavigate }: { activeItem: string; onNavigate: () => void }) {
-  return <><nav aria-label="Admin navigation" className="space-y-1">{adminNavigation.map(item => <Link key={item.label} href={item.href} prefetch={false} onClick={onNavigate} aria-current={item.label === activeItem ? "page" : undefined} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${item.label === activeItem ? "bg-blue-light text-primary" : "text-muted hover:bg-section hover:text-ink"}`}><Icon name={item.icon} className="h-5 w-5" />{item.label}</Link>)}</nav><div className="mt-auto space-y-1 border-t border-border pt-4"><Link href="/admin/settings" prefetch={false} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-muted hover:bg-section"><Icon name="settings" className="h-5 w-5" />Settings</Link><Link href="/" className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-muted hover:bg-section"><Icon name="logout" className="h-5 w-5" />Log Out</Link></div></>;
+  return <><nav aria-label="Admin navigation" className="space-y-1">{adminNavigation.map(item => <Link key={item.label} href={item.href} prefetch={false} onClick={onNavigate} aria-current={item.label === activeItem ? "page" : undefined} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${item.label === activeItem ? "bg-blue-light text-primary" : "text-muted hover:bg-section hover:text-ink"}`}><Icon name={item.icon} className="h-5 w-5" />{item.label}</Link>)}</nav><div className="mt-auto space-y-1 border-t border-border pt-4"><Link href="/admin/settings" prefetch={false} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-muted hover:bg-section"><Icon name="settings" className="h-5 w-5" />Settings</Link><form action={signOut}><button className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-muted hover:bg-section"><Icon name="logout" className="h-5 w-5" />Log Out</button></form></div></>;
 }
 export function AdminShell({ children, activeItem = "Dashboard", title = "EzraTech Administration", subtitle = "Review platform activity, approve projects and manage the delivery workflow." }: { children: ReactNode; activeItem?: string; title?: string; subtitle?: string }) {
   const [menuOpen, setMenuOpen] = useState(false);

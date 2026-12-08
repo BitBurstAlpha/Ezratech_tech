@@ -16,7 +16,7 @@ export async function studentAccount(form: FormData, register: boolean) {
     throw new AccountInputError("Enter a valid email address and password.");
   const sql = database();
   if (!register) {
-    const [account] = await sql`select id, salt, password_hash from ezra_profiles.student_accounts where email=${email}`;
+    const [account] = await sql`select id, salt, password_hash from ezra_profiles.student_accounts a where email=${email} and (to_jsonb(a)->>'deactivated_at') is null`;
     const key = await deriveKey(password, account?.salt ?? "unknown-student-identity", 64) as Buffer;
     if (!account || !timingSafeEqual(key, Buffer.from(account.password_hash, "hex")))
       throw new AccountInputError("The email address or password is incorrect.");
