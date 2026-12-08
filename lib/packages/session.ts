@@ -39,14 +39,15 @@ export async function session() {
   if (actor === "student") {
     const user = space + "/student";
     const [account] = await database()`select a.onboarded, p.profile->'sections'->'Overview'->0->>'Full name' as name
-      from ezra_profiles.student_accounts a join ezra_profiles.student_profiles p on p.user_id=${user} where a.id=${space}`;
+      from ezra_profiles.student_accounts a join ezra_profiles.student_profiles p on p.user_id=${user} where a.id=${space} and (to_jsonb(a)->>'deactivated_at') is null`;
     if (!account) return null;
     return { name: String(account.name), onboarded: Boolean(account.onboarded), role: "student" as const, user, space, actor: "student" as const };
   }
   return { ...actors[actor as Actor], user: space + "/" + actor, space, actor: actor as Actor };
 }
 export async function scenarioSpace(fresh: boolean) {
-  return (!fresh && (await session())?.space) || randomUUID();
+  const current = !fresh && (await session())?.space;
+  return current && !current.startsWith("staff-") ? current : randomUUID();
 }
 export async function issue(actor: Actor | "student", space: string) {
   const value = [space, actor, Date.now() + 8 * 3600000].join(".");
@@ -55,4 +56,22 @@ export async function issue(actor: Actor | "student", space: string) {
 
 export async function endSession() {
   (await cookies()).delete(cookieName);
+}
+
+// The private staff namespace is issued only after verifying a named administrator.
+const staffSpace = /^staff-([a-z0-9_]{1,64})$/;
+export function managementAdministrator(actor: Awaited<ReturnType<typeof session>>) {
+  if (actor?.role !== "admin") return null;
+  const id = staffSpace.exec(actor.space)?.[1];
+  return id && staffCredentials().has(id) ? id : null;
+}
+function staffCredentials() {
+  const configured: unknown = JSON.parse(process.env.EZRA_STUDENT_ADMINS ?? "{}");
+  if (!configured || typeof configured !== "object" || Array.isArray(configured)) return new Map<string,string>();
+  return new Map(Object.entries(configured).filter((entry): entry is [string,string] =>
+    /^[a-z0-9_]{1,64}$/.test(entry[0]) && typeof entry[1] === "string" && entry[1].length >= 32));
+}
+export function verifyStaff(id: string, key: string) {
+  const expected = staffCredentials().get(id);
+  return !!expected && timingSafeEqual(Buffer.from(sign(key)), Buffer.from(sign(expected)));
 }

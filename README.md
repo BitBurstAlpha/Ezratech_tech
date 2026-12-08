@@ -78,9 +78,7 @@ prototype disclosures.
   specified unregistered Student baseline with an approved sample project and
   locked workspace. It also clears the manual checklist.
 
-Admin demo credentials are `admin@ezratech.demo` / `Admin123!`. The login check
-and Copy Credentials button run entirely in the browser; they create no session,
-account or production authentication.
+Use Presenter Controls for a demo admin session. Named administrators sign in at `/admin/login`.
 
 Scenario definitions and pure seed helpers live in `lib/demo-state.ts`.
 `components/demo/demo-controls.tsx` coordinates the existing progress, SME,
@@ -243,3 +241,26 @@ The workflows connect to Postgres by URL. GitHub needs neither a Supabase Manage
 - Restore into an isolated project to verify recovery. Check package and course seeds, record counts, constraints, grants and representative restricted-role reads. A schema-scoped logical dump does not cover cluster roles or unrelated project services. [Supabase backups](https://supabase.com/docs/guides/platform/backups)
 - After deployment, compare CLI history to Git, repeat the dry-run, and verify the affected tables and application reads. Keep the run and backup reference with the PR.
 - On failure, pause deployments. Inspect the first failed migration, actual schema, data and CLI history. Earlier versions in the same run may already be committed. Rehearse a forward fix in development and obtain review before retrying. If history and schema disagree, document the exact discrepancy and seek explicit approval before any history repair. For data loss, rehearse restoration from the verified backup or PITR in isolation and agree on the recovery point before touching the hosted project.
+
+### Student Management
+
+Apply `20261208000100_student_management.sql` before running this version. Set the server-only
+`EZRA_STUDENT_ADMINS` environment variable to a JSON object mapping individual administrator IDs
+(lowercase letters, digits and underscores) to distinct random access keys of at least 32 characters.
+Use the existing session signing secret and configured app origin. Sign in at `/admin/login`
+and open **Student Management**. Removing an ID from configuration and restarting the app revokes
+that administrator's management access. The shared prototype presenter key only grants demo access.
+
+The list reads registered accounts directly from Supabase. Profile completion reflects completed
+onboarding. Older accounts show an unrecorded registration date. Project interest is the only
+account-linked project participation field in Supabase. Practice certificates and receipts can only
+be inspected on the host where their prototype SQLite records exist.
+
+**Delete Account** requires the additional `20261208000200_delete_student_account.sql`
+migration and typed confirmation. It permanently deletes the account, profile, assessment,
+learning plan, course assignments and progress in one transaction. Existing sessions lose access.
+Orders, purchases, entitlements, submitted project interest, local practice receipts and registered
+practice retention holds block deletion. Shared courses, projects and historical audit entries are
+preserved. The deletion log retains the student UUID, administrator ID and timestamp.
+Historical practice receipts are host-local. Before enabling deletion across multiple hosts, reconcile
+historical receipt owners from every practice store into `ezra_profiles.student_practice_holds`.

@@ -1,7 +1,7 @@
 import "server-only";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { demoCatalogue } from "@/components/student/learning-plan/demo-catalogue";
@@ -30,6 +30,17 @@ export function practiceCourses(generation: string, student: string): PracticeCo
   try {
     const rows = db.prepare("SELECT course,record FROM practice WHERE generation=? AND student=?").all(generation, student);
     return Object.fromEntries(rows.map(row => [String(row.course), JSON.parse(String(row.record))]));
+  } finally { db.close(); }
+}
+
+export function studentPracticeSummary(student: string) {
+  const file = join(directory, "practice.sqlite");
+  if (!existsSync(file)) return { receipts: 0, certificates: [] };
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const rows = db.prepare("SELECT record FROM practice WHERE student=?").all(student);
+    const records = rows.map(row => JSON.parse(String(row.record)) as PracticeCourse);
+    return { receipts: records.length, certificates: records.flatMap(record => record.certificate ? [record.certificate] : []) };
   } finally { db.close(); }
 }
 
