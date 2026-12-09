@@ -9,6 +9,7 @@ export const projectConfirmations = [
   "I understand that EzraTech would review scope, supervision, data requirements and project arrangements before approval.",
 ];
 export type ProjectDraft = {
+  jobRoleId?: string; jobRoleTitle?: string;
   id: string; company: string; title: string; category: string; status: "draft" | "under-review";
   summary: string; workingStyle: string; duration: string; customDuration: string; weeklyCommitment: string; customCommitment: string;
   businessProblem: string; businessValue: string; successfulOutcome: string;

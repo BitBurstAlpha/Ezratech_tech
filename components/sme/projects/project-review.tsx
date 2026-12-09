@@ -9,6 +9,7 @@ export function ProjectReview({ draft, onEdit }: { draft: ProjectDraft; onEdit: 
   const rows: { label: string; value: ReactNode; step: number }[] = [
     { label: "Project Title", value: draft.title, step: 0 },
     { label: "Category", value: draft.category, step: 0 },
+    ...(draft.jobRoleTitle ? [{ label: "Job role", value: draft.jobRoleTitle, step: 0 }] : []),
     { label: "Short Project Summary", value: draft.summary, step: 0 },
     { label: "Business Problem", value: draft.businessProblem, step: 1 },
     { label: "Business Value", value: draft.businessValue, step: 1 },
