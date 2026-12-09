@@ -17,6 +17,7 @@ const prefix = epoch + "-" + randomUUID();
 const student = { user: prefix + "/first", name: "Session Student", role: "student" };
 let identity = student;
 let assessed = false;
+const heldAccounts = [];
 const load = Module._load;
 Module._load = function(name, ...args) {
   if (name === "server-only") return {};
@@ -25,6 +26,12 @@ Module._load = function(name, ...args) {
   if (name === "@/lib/packages/session") return { session: async () => identity };
   if (name === "@/lib/learning/store") return { readLearning: async () => ({assessmentComplete: assessed}) };
   if (name === "@/lib/student-profile/store") return { readProfile: async () => ({profile: {sections: {Overview: [{"Full name": "Profile Student"}]}}}) };
+  if (name === "@/lib/packages/store") return { database: () => async (parts, ...values) => {
+    const query = parts.join("?");
+    if (query.includes("to_regclass('ezra_profiles.student_practice_holds')")) return [{ready:true}];
+    if (query.includes("insert into ezra_profiles.student_practice_holds")) { heldAccounts.push(values[0]); return []; }
+    throw Error("Unexpected practice database query");
+  } };
   return load.call(this,name,...args);
 };
 Object.assign(process.env, { NODE_ENV:"development", DATABASE_URL:"test-profile-adapter", EZRA_COURSE_DEV_SESSION: prefix, EZRA_COURSE_RESET:"true" });
@@ -84,12 +91,23 @@ async function run() {
   assert.equal(await ownCertificate("planning"),null);
   assessed = true;
   assert.ok(await ownCertificate("planning"));
+  const accountId = randomUUID();
+  identity = { actor:"student", role:"student", space:accountId, user:accountId+"/student", name:"Registered Student" };
+  assessed = false;
+  await assert.rejects(() => savePractice(identity.user,"planning",{type:"enrol"}));
+  assert.deepEqual(heldAccounts,[]);
+  assessed = true;
+  await assert.rejects(() => savePractice("another/student","planning",{type:"enrol"}));
+  assert.deepEqual(heldAccounts,[]);
+  await savePractice(identity.user,"planning",{type:"enrol"});
+  assert.deepEqual(heldAccounts,[accountId]);
+  identity = student;
   process.env.EZRA_COURSE_DEV_SESSION = (epoch+1) + "-" + randomUUID();
   assert.equal(await ownCertificate("planning"),null);
   assert.deepEqual(practiceCourses(prefix,student.user),{});
   assert.equal(developmentGeneration("public.example"),undefined);
   process.env.NODE_ENV = "production";
   assert.equal(developmentGeneration("localhost"),undefined);
-  console.log("Certificate checks passed for six curricula, session and assessment guards, saved profile names, duplicate submissions, independent students and development reset.");
+  console.log("Certificate checks passed for six curricula, session and assessment guards, practice hold identity, saved profile names, duplicate submissions, independent students and development reset.");
 }
 run().catch(error => { console.error(error); process.exitCode=1; }).finally(() => fs.rmSync(temporary,{recursive:true,force:true}));
