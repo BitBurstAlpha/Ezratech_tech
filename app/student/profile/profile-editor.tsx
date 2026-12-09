@@ -20,6 +20,7 @@ import styles from "./profile.module.css";
 import { PrivacySettings } from "./privacy-settings";
 import { saveProfile } from "./actions";
 import { RecordFields, card, button, control } from "./profile-fields";
+import { RoleSkills } from "@/components/directory/role-skills";
 
 const enter = {
   initial: { opacity: 0, y: 6 },
@@ -203,6 +204,7 @@ export function ProfileEditor({
               </div>
             )}
             <div className="flex flex-wrap gap-2">
+              {student && <Link className={button} href="/student/career-roles">Explore career roles</Link>}
               <button
                 className={button}
                 aria-pressed={view}
@@ -314,6 +316,7 @@ export function ProfileEditor({
                       Skills Assessment.
                     </p>
                   )}
+                  {tab === "Skills" && !view && student && <RoleSkills selected={profile.sections.Skills.map(row=>row["Skill name"])} onChange={skills=>rows(skills.map(name=>profile.sections.Skills.find(row=>row["Skill name"]===name)??{"Skill name":name}))}/>}
                   {tab === "Project Preferences" && (
                     <p className="text-sm">
                       SME projects · {projectsUnlocked ? "Unlocked" : "Locked"}

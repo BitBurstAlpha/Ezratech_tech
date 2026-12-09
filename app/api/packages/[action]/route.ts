@@ -28,6 +28,13 @@ export async function POST(request: Request, context: RouteContext<"/api/package
       await issue("admin", "staff-" + field("administrator"));
       return NextResponse.json({url:"/admin/students"});
     }
+    if (action === "sme-demo") {
+      const current = await session();
+      const space = current?.actor === "northstar" && current.space.startsWith("sme-demo-")
+        ? current.space : "sme-demo-" + await scenarioSpace(true);
+      await issue("northstar", space);
+      return NextResponse.json({ scope: space, url: "/sme/projects/new" });
+    }
     if (action === "session") {
       if (!presenterAllowed(field("key"))) return error("Enter the private presenter key.", 403);
       const actor = field("actor") as Actor;
