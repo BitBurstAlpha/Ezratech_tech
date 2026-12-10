@@ -4,6 +4,7 @@ import { useDemoCourse } from "./demo-course-progress";
 import { CourseConfirmation, type CourseSummary } from "./course-confirmation";
 import Image from "next/image";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Entrance, panel } from "../dashboard/overview-motion";
 import { Icon } from "@/components/landing/icon";
 import { formatDemoPrice, type DemoCourse } from "./demo-catalogue";
@@ -12,6 +13,7 @@ const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-
 
 export function CourseCheckout({ course, student, firstLesson, summary }: { summary: CourseSummary; firstLesson: string; student: string; course: DemoCourse }) {
   const demo = useDemoCourse(student, course.key);
+  const router = useRouter();
   const [error, setError] = useState(false);
   const discount = 0;
   const tax = 0;
@@ -46,9 +48,9 @@ export function CourseCheckout({ course, student, firstLesson, summary }: { summ
             <div key={label} className={"flex justify-between gap-4 " + (label === "Subtotal" || label === "Total" ? "border-t border-dashboard-line pt-3 font-semibold" : "")}><dt>{label}</dt><dd className="tabular-nums">{formatDemoPrice(amount)}</dd></div>)}</dl>
         </section>
         <p className="rounded-xl bg-dashboard-soft p-3 text-sm font-semibold text-dashboard-blue">Prototype checkout: No payment will be taken</p>
-        <p className="text-xs text-dashboard-muted">Prototype access and lesson progress are saved for your student identity in the prototype learning session.</p>
+        <p className="text-xs text-dashboard-muted">Prototype access and lesson progress are saved for your student identity for your student identity.</p>
         {error && <p role="alert">Demo enrolment could not be saved. Please try again.</p>}
-        <button type="button" className={primary + " w-full"} onClick={async () => setError(!await demo.checkout())}>Complete Demo Checkout<Icon name="arrow" className="size-4" /></button>
+        <button type="button" className={primary + " w-full"} onClick={async () => { const saved = await demo.checkout(); setError(!saved); if (saved) router.refresh(); }}>Complete Demo Checkout<Icon name="arrow" className="size-4" /></button>
       </Entrance>
     </div>
   </>;

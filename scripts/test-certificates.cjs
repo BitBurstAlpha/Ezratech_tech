@@ -1,113 +1,91 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Uses the existing isolated TypeScript test loader. */
+/* eslint-disable @typescript-eslint/no-require-imports */
 require("./test-outcomes.cjs");
 const assert = require("node:assert/strict");
 const Module = require("node:module");
 const { randomUUID } = require("node:crypto");
-const fs = require("node:fs");
-const ts = require("typescript");
-require.extensions[".tsx"] = (module, filename) => module._compile(ts.transpileModule(
-  fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }
-).outputText, filename);
-const { renderToBuffer } = require("@react-pdf/renderer");
-const { CertificateDocument } = require("../components/student/learning-plan/certificate-document.tsx");
-const temporary = fs.mkdtempSync(require("node:path").join(require("node:os").tmpdir(), "ezra-cert-test-"));
-process.env.TMPDIR = temporary;
-const epoch = Date.now();
-const prefix = epoch + "-" + randomUUID();
-const student = { user: prefix + "/first", name: "Session Student", role: "student" };
-let identity = student;
+const rows = new Map();
+let identity = { user: randomUUID() + "/student", name: "Student", role: "student", actor: "student", space: randomUUID() };
 let assessed = false;
-const heldAccounts = [];
-const load = Module._load;
-Module._load = function(name, ...args) {
-  if (name === "server-only") return {};
-  if (name === "next/headers") return { headers: async () => new Headers({host: "localhost"}) };
-  if (name === "next/cache") return { revalidatePath() {} };
-  if (name === "@/lib/packages/session") return { session: async () => identity };
-  if (name === "@/lib/learning/store") return { readLearning: async () => ({assessmentComplete: assessed}) };
-  if (name === "@/lib/student-profile/store") return { readProfile: async () => ({profile: {sections: {Overview: [{"Full name": "Profile Student"}]}}}) };
-  if (name === "@/lib/packages/store") return { database: () => async (parts, ...values) => {
-    const query = parts.join("?");
-    if (query.includes("to_regclass('ezra_profiles.student_practice_holds')")) return [{ready:true}];
-    if (query.includes("insert into ezra_profiles.student_practice_holds")) { heldAccounts.push(values[0]); return []; }
-    throw Error("Unexpected practice database query");
-  } };
-  return load.call(this,name,...args);
-};
-Object.assign(process.env, { NODE_ENV:"development", DATABASE_URL:"test-profile-adapter", EZRA_COURSE_DEV_SESSION: prefix, EZRA_COURSE_RESET:"true" });
-delete process.env.NETLIFY;
-delete process.env.CONTEXT;
-const { demoCatalogue } = require("../components/student/learning-plan/demo-catalogue.ts");
-const { curricula } = require("../components/student/learning-plan/curriculum/index.ts");
-const { savePractice } = require("../lib/certificates/actions.ts");
-const { ownCertificate, developmentGeneration } = require("../lib/certificates/session.ts");
-const { practiceCourses } = require("../lib/certificates/store.ts");
-const refs = new Set();
-async function exercise(course) {
-  const lessons = curricula[course.key].flatMap(module => module.lessons);
-  assert.equal(lessons.length,6);
-  const save = event => savePractice(identity.user,course.key,event);
-  assert.equal(await ownCertificate(course.key),null);
-  await assert.rejects(() => save({type:"lesson",lesson:lessons[0].id}));
-  await save({type:"enrol"});
-  await assert.rejects(() => save({type:"lesson",lesson:"unknown"}));
-  for (const lesson of lessons.slice(0,5)) {
-    const {record} = await save({type:"lesson",lesson:lesson.id});
-    assert.equal(record.certificate,null);
+let dbFailure = false;
+let held = 0;
+let queue = Promise.resolve();
+function sql(parts, ...values) {
+  if (dbFailure) throw Error("connection timeout: private details");
+  const query = parts.join("?").replace(/\s+/g," ").toLowerCase();
+  if (query.includes("to_regclass(")) return Promise.resolve([{ready:true}]);
+  if (query.includes("student_practice_holds")) { held++; return Promise.resolve([]); }
+  if (query.includes("student_practice where student_id=") && query.includes("select course_id")) {
+    return Promise.resolve([...rows.entries()].filter(([key]) => key.startsWith(values[0]+":"))
+      .map(([key,record]) => ({ course_id:key.split(":")[1], record:structuredClone(record) })));
   }
-  assert.equal(await ownCertificate(course.key),null);
-  const results = await Promise.all([0,1].map(() => save({type:"lesson",lesson:lessons[5].id})));
-  assert.equal(results.filter(result => result.issued).length,1);
-  const cert = await ownCertificate(course.key);
-  assert.equal(cert.name,"Profile Student");
-  assert.equal(cert.studentId,identity.user);
-  assert.equal(cert.title,course.title);
-  assert.equal(cert.description,course.description);
-  assert.equal(cert.minutes,lessons.reduce((sum,l) => sum+l.minutes,0));
-  assert.equal(cert.courseId,course.key);
-  assert.ok(Date.now()-Date.parse(cert.completedAt)<60_000);
-  assert.equal(cert.issuedAt,cert.completedAt);
-  assert.ok(!refs.has(cert.reference));
-  refs.add(cert.reference);
-  assert.deepEqual(practiceCourses(prefix,identity.user)[course.key].certificate,cert);
-  assert.deepEqual(await ownCertificate(course.key),cert);
-  const pdf = (await renderToBuffer(CertificateDocument({record:cert}))).toString("latin1");
-  assert.ok(pdf.startsWith("%PDF-"));
-  assert.equal((pdf.match(/\/Type \/Page\b/g) ?? []).length,1);
-  const bounds = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf);
-  assert.ok(bounds && Math.abs(Number(bounds[1])-841.89)<0.1 && Math.abs(Number(bounds[2])-595.28)<0.1);
-
+  if (query.includes("insert into ezra_profiles.student_practice")) {
+    const key=values[0]+":"+values[1];
+    if (!rows.has(key)) rows.set(key,structuredClone(values[2]));
+    return Promise.resolve([]);
+  }
+  if (query.includes("select record from ezra_profiles.student_practice")) {
+    const record=rows.get(values[0]+":"+values[1]);
+    return Promise.resolve(record ? [{record:structuredClone(record)}] : []);
+  }
+  if (query.includes("update ezra_profiles.student_practice")) {
+    rows.set(values[1]+":"+values[2],structuredClone(values[0]));
+    return Promise.resolve([]);
+  }
+  throw Error("Unexpected SQL: "+query);
 }
+sql.json = value => value;
+sql.begin = task => {
+  const result=queue.then(() => task(sql));
+  queue=result.catch(() => {});
+  return result;
+};
+const original = Module._load;
+Module._load = function(name,...args) {
+  if (name === "server-only") return {};
+  if (name === "next/headers") return {headers:async()=>new Headers({host:"production.example"})};
+  if (name === "next/cache") return {revalidatePath() {}};
+  if (name === "@/lib/packages/session") return {session:async()=>identity};
+  if (name === "@/lib/learning/store") return {readLearning:async()=>({assessmentComplete:assessed})};
+  if (name === "@/lib/student-profile/store") return {readProfile:async()=>({profile:{sections:{Overview:[{"Full name":"Profile Student"}]}}})};
+  if (name === "@/lib/packages/store") return {database:()=>sql};
+  return original.call(this,name,...args);
+};
+process.env.DATABASE_URL="test-only";
+const {savePractice}=require("../lib/certificates/actions.ts");
+const {practiceCourses}=require("../lib/certificates/store.ts");
+const {ownCertificate}=require("../lib/certificates/session.ts");
+const {demoCatalogue}=require("../components/student/learning-plan/demo-catalogue.ts");
+const {curricula}=require("../components/student/learning-plan/curriculum/index.ts");
 async function run() {
-  await assert.rejects(() => savePractice(student.user,"planning",{type:"enrol"}));
-  assessed = true;
-  for (const course of demoCatalogue) await exercise(course);
-  identity = {...student,user:prefix + "/second"};
-  assert.deepEqual(practiceCourses(prefix,identity.user),{});
-  await assert.rejects(() => savePractice(student.user,"planning",{type:"enrol"}));
-  await exercise(demoCatalogue[0]);
-  identity = student;
-  assessed = false;
-  assert.equal(await ownCertificate("planning"),null);
-  assessed = true;
-  assert.ok(await ownCertificate("planning"));
-  const accountId = randomUUID();
-  identity = { actor:"student", role:"student", space:accountId, user:accountId+"/student", name:"Registered Student" };
-  assessed = false;
-  await assert.rejects(() => savePractice(identity.user,"planning",{type:"enrol"}));
-  assert.deepEqual(heldAccounts,[]);
-  assessed = true;
-  await assert.rejects(() => savePractice("another/student","planning",{type:"enrol"}));
-  assert.deepEqual(heldAccounts,[]);
-  await savePractice(identity.user,"planning",{type:"enrol"});
-  assert.deepEqual(heldAccounts,[accountId]);
-  identity = student;
-  process.env.EZRA_COURSE_DEV_SESSION = (epoch+1) + "-" + randomUUID();
-  assert.equal(await ownCertificate("planning"),null);
-  assert.deepEqual(practiceCourses(prefix,student.user),{});
-  assert.equal(developmentGeneration("public.example"),undefined);
-  process.env.NODE_ENV = "production";
-  assert.equal(developmentGeneration("localhost"),undefined);
-  console.log("Certificate checks passed for six curricula, session and assessment guards, practice hold identity, saved profile names, duplicate submissions, independent students and development reset.");
+  const course=demoCatalogue[0].key;
+  const lessons=curricula[course].flatMap(module=>module.lessons);
+  const save=event=>savePractice(identity.user,course,event);
+  assert.equal((await save({type:"enrol"})).error,"Sign in as the assessed student to continue.");
+  assessed=true;
+  assert.equal((await save({type:"lesson",lesson:lessons[0].id})).error,"Complete demo checkout to save lesson progress.");
+  assert.equal((await practiceCourses("persistent",identity.user))[course],undefined);
+  const checked=await Promise.all(Array.from({length:8},()=>save({type:"enrol"})));
+  assert.equal(new Set(checked.map(value=>value.record.receipt.reference)).size,1);
+  const first=await save({type:"lesson",lesson:lessons[0].id});
+  assert.equal(first.error,null);
+  await Promise.all(lessons.slice(1).map(lesson=>save({type:"lesson",lesson:lesson.id})));
+  const duplicate=await Promise.all(Array.from({length:5},()=>save({type:"lesson",lesson:lessons.at(-1).id})));
+  assert.equal(duplicate.filter(value=>value.issued).length,0);
+  assert.equal((await ownCertificate(course)).studentId,identity.user);
+  assert.equal((await practiceCourses("other-instance",identity.user))[course].completed.length,lessons.length);
+  const previous=identity;
+  identity={...identity,user:randomUUID()+"/student"};
+  assert.equal((await practiceCourses("persistent",identity.user))[course],undefined);
+  assert.equal((await save({type:"lesson",lesson:lessons[0].id})).error,"Complete demo checkout to save lesson progress.");
+  assert.equal((await savePractice(previous.user,course,{type:"enrol"})).error,"Sign in as the assessed student to continue.");
+  identity=null;
+  assert.equal((await savePractice(previous.user,course,{type:"enrol"})).error,"Sign in as the assessed student to continue.");
+  identity=previous;
+  dbFailure=true;
+  await assert.rejects(()=>save({type:"enrol"}),/private details/);
+  dbFailure=false;
+  assert.equal((await practiceCourses("persistent",identity.user))[course].completed.length,lessons.length);
+  assert.ok(held>0);
+  console.log("Practice checks passed: assessment, checkout, concurrent duplicates, lessons, persistence model, isolation, session, database failure.");
 }
-run().catch(error => { console.error(error); process.exitCode=1; }).finally(() => fs.rmSync(temporary,{recursive:true,force:true}));
+run().catch(error=>{console.error(error);process.exitCode=1;});

@@ -14,7 +14,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   const saved = student ? await readProfile(student.user).catch(() => null) : null;
   const sections = saved?.profile.sections;
   const generation = developmentGeneration((await headers()).get("host"));
-  const courses = student ? practiceCourses(generation ?? "persistent", student.user) : {};
+  const courses = student ? await practiceCourses(generation ?? "persistent", student.user) : {};
   return <StudentIdentityProvider
     student={student && { actor: student.actor, name: student.name, user: student.user }}
     saved={sections && {

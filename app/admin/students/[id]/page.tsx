@@ -14,7 +14,7 @@ export default async function Student({
   const result = await studentDetails(id);
   if (!result) notFound();
   const { student: s, profile, courses, plan, payments } = result;
-  const practice = studentPracticeSummary(s.id + "/student");
+  const practice = await studentPracticeSummary(s.id + "/student");
   const summary =
     [
       profile ? "1 profile" : "0 profiles",
@@ -25,8 +25,8 @@ export default async function Student({
       payments.orders + " orders",
       payments.purchases + " purchases",
       payments.entitlements + " entitlements",
-      practice.receipts + " local practice receipts",
-      practice.certificates.length + " local certificates",
+      practice.receipts + " practice receipts",
+      practice.certificates.length + " certificates",
     ].join(", ") + ".";
   const card = "space-y-3 rounded-xl border border-border bg-white p-5";
   return (

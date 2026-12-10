@@ -20,6 +20,7 @@
     "test:packages": "node scripts/test-packages.cjs",
     "test:database": "node scripts/test-database.mjs",
     "test:certificates": "node scripts/test-certificates.cjs",
+    "test:practice-postgres": "node scripts/test-practice-postgres.cjs",
     "test:directory": "node scripts/test-directory.cjs",
     "test:directory-ui": "node scripts/test-directory-ui.mjs"
   },

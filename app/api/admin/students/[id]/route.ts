@@ -2,7 +2,6 @@ import { managementAdministrator, session } from "@/lib/packages/session";
 import { database } from "@/lib/packages/store";
 import { deletionSchemaReady, validId } from "@/lib/admin/students";
 
-import { studentPracticeSummary } from "@/lib/certificates/store";
 
 export async function DELETE(
   request: Request,
@@ -25,7 +24,7 @@ export async function DELETE(
     if (body?.operation !== "permanent-delete") return reply("Refresh the page and confirm permanent deletion.", 400);
     const result = await database().begin(async (sql) => {
       if (!(await deletionSchemaReady(sql))) return "migration";
-      if (studentPracticeSummary(id.toLowerCase() + "/student").receipts) return "retained";
+      if ((await sql`select 1 from ezra_profiles.student_practice where student_id=${id.toLowerCase() + "/student"} limit 1`).length) return "retained";
       const [row] = await sql`select ezra_profiles.delete_student_account(${id}::uuid,${admin}) as outcome`;
       return row.outcome;
     });

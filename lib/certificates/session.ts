@@ -18,5 +18,5 @@ export async function practiceGeneration() {
 export async function ownCertificate(courseId: string) {
   const student = await session();
   if (student?.role !== "student" || !(await readLearning(student.user)).assessmentComplete) return null;
-  return practiceCourses(await practiceGeneration(), student.user)[courseId]?.certificate ?? null;
+  return (await practiceCourses(await practiceGeneration(), student.user))[courseId]?.certificate ?? null;
 }
