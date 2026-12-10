@@ -40,11 +40,11 @@ export function Curriculum({ course, modules, student, initialLesson = "" }: { i
   const courses = useContext(PracticeContext);
   const nextCourse = demoCatalogue.slice(demoCatalogue.findIndex(item => item.key === course.key) + 1)
     .find(item => !courses[item.key]?.certificate);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
   const { acquired, started } = demo;
   useEffect(() => {
     if (active && acquired && !started) {
-      void savePractice(student, course.key, { type: "start" }).catch(() => setError(true));
+      void savePractice(student, course.key, { type: "start" }).catch(() => setError("Your lesson progress could not be saved. Please try again."));
     }
   }, [active, acquired, started, student, course.key]);
   const reduced = useReducedMotion();
@@ -52,18 +52,20 @@ export function Curriculum({ course, modules, student, initialLesson = "" }: { i
   async function finish(lesson: string) {
     try {
       const result = await savePractice(student, course.key, { type: "lesson", lesson });
-      if (result.issued) setCertificate(result.record.certificate);
-      setError(false);
-    } catch { setError(true); }
+      if (result.error) { setError(result.error); return; }
+      if (result.issued) setCertificate(result.record?.certificate ?? null);
+      setError("");
+      router.refresh();
+    } catch { setError("Your lesson progress could not be saved. Please try again."); }
   }
   function open(lesson: Lesson) {
-    setError(false);
+    setError("");
     setActive(lesson.id);
     const index = modules.findIndex(module => module.lessons.includes(lesson));
     setExpanded(current => current.includes(index) ? current : [...current, index]);
     requestAnimationFrame(() => document.getElementById("lesson-" + lesson.id)?.focus());
   }
-  if (!demo.acquired) return <section className={panel}><h2 className="font-semibold">{course.title}</h2><p className="my-3 text-sm">Complete demo checkout to access these practice lessons in your prototype session.</p><Link className="text-dashboard-blue underline" href={"/student/checkout/" + course.key}>Open demo checkout</Link></section>;
+  if (!demo.acquired) return <section className={panel}><h2 className="font-semibold">{course.title}</h2><p className="my-3 text-sm">Complete demo checkout to access these practice lessons for your student account.</p><Link className="text-dashboard-blue underline" href={"/student/checkout/" + course.key}>Open demo checkout</Link></section>;
   return <div className="space-y-5">
     <Link className="text-sm font-semibold text-dashboard-blue" href="/student/learning-plan">← Back to Learning Plan</Link>
     <Entrance className={panel}><div className="grid items-start gap-5 sm:grid-cols-[minmax(10rem,30%)_1fr]">
@@ -77,8 +79,8 @@ export function Curriculum({ course, modules, student, initialLesson = "" }: { i
       <button className={percent === 100 ? "rounded-xl bg-green-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-800" : button} disabled={!demo.certificate} onClick={() => router.push(preview)}>
         {percent !== 100 && <Icon name="lock" className="mr-2 inline size-4" />}Get My Certificate</button></div>
     </Entrance>
-    <p className="text-xs text-dashboard-muted">Prototype educational material. Progress is stored in your prototype session for your student identity. Practice completion is separate from verified learning and project readiness.</p>
-    {error && <p role="alert">Your lesson progress could not be saved. Please try again.</p>}
+    <p className="text-xs text-dashboard-muted">Prototype educational material. Progress is saved for your student identity. Practice completion is separate from verified learning and project readiness.</p>
+    {error && <p role="alert">{error}</p>}
     {modules.map((module,i) => <section key={module.title} className={panel}>
       <h3><button aria-expanded={expanded.includes(i)} aria-controls={"module-"+i} className="flex w-full flex-wrap items-center justify-between gap-2 text-left font-semibold" onClick={() => setExpanded(current => current.includes(i) ? current.filter(n => n !== i) : [...current,i])}>
         <span>{i+1}. {module.title}</span><span className="text-xs text-dashboard-blue">{module.lessons.filter(l => demo.completed.includes(l.id)).length} / {module.lessons.length} lessons {expanded.includes(i) ? "▴" : "▾"}</span></button></h3>

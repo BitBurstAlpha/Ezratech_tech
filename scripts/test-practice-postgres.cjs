@@ -1,0 +1,53 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+const Module = require("node:module");
+const ts = require("typescript");
+const {randomUUID}=require("node:crypto");
+const url = new URL(process.env.PACKAGE_TEST_DATABASE_URL);
+assert.equal(url.hostname,"127.0.0.1");
+assert.equal(url.username,"ezra_checkout");
+assert.equal(url.pathname,"/ezra_package_test");
+process.env.DATABASE_URL=url.href;
+let identity={user:randomUUID()+"/alex",name:"Postgres Student",role:"student",actor:"alex",space:randomUUID()};
+const original=Module._load;
+Module._load=function(name,...args) {
+  if (name==="server-only") return {};
+  if (name==="next/headers") return {headers:async()=>new Headers({host:"production.example"})};
+  if (name==="next/cache") return {revalidatePath() {}};
+  if (name==="@/lib/packages/session") return {session:async()=>identity};
+  if (name==="@/lib/learning/store") return {readLearning:async()=>({assessmentComplete:true})};
+  return original.call(this,name.startsWith("@/") ? path.resolve(__dirname,"..",name.slice(2)):name,...args);
+};
+require.extensions[".ts"]=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText,file);
+const {connectDatabase}=require("../lib/packages/connection.mjs");
+const {savePractice}=require("../lib/certificates/actions.ts");
+const {practiceCourses}=require("../lib/certificates/store.ts");
+const {demoCatalogue}=require("../components/student/learning-plan/demo-catalogue.ts");
+const {curricula}=require("../components/student/learning-plan/curriculum/index.ts");
+async function run() {
+  const course=demoCatalogue[0].key;
+  const lessons=curricula[course].flatMap(module=>module.lessons);
+  assert.equal((await savePractice(identity.user,course,{type:"lesson",lesson:lessons[0].id})).error,"Complete demo checkout to save lesson progress.");
+  const receipts=await Promise.all(Array.from({length:8},()=>savePractice(identity.user,course,{type:"enrol"})));
+  assert.equal(new Set(receipts.map(value=>value.record.receipt.reference)).size,1);
+  const done=await Promise.all(lessons.map(lesson=>savePractice(identity.user,course,{type:"lesson",lesson:lesson.id})));
+  assert.equal(done.filter(value=>value.issued).length,1);
+  const other=connectDatabase(url.href);
+  const [saved]=await other`select record from ezra_profiles.student_practice where student_id=${identity.user} and course_id=${course}`;
+  assert.equal(saved.record.completed.length,lessons.length);
+  await other.end();
+  const prior=identity.user;
+  identity={...identity,user:randomUUID()+"/emma"};
+  assert.deepEqual(await practiceCourses("persistent",identity.user),{});
+  assert.equal((await savePractice(prior,course,{type:"enrol"})).error,"Sign in as the assessed student to continue.");
+  const postgres=require("postgres");
+  const anon=postgres(url.href.replace("ezra_checkout@","postgres@"),{prepare:false,max:1});
+  await anon`set role anon`;
+  await assert.rejects(()=>anon`select * from ezra_profiles.student_practice`,/permission denied/);
+  await anon.end();
+  await require("../lib/packages/store.ts").database().end();
+  console.log("PostgreSQL practice checks passed: checkout, concurrent writes, separate connection, student isolation, RLS permissions.");
+}
+run().catch(error=>{console.error(error);process.exitCode=1;});
