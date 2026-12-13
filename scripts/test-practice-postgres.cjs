@@ -24,9 +24,20 @@ require.extensions[".ts"]=(mod,file)=>mod._compile(ts.transpileModule(fs.readFil
 const {connectDatabase}=require("../lib/packages/connection.mjs");
 const {savePractice}=require("../lib/certificates/actions.ts");
 const {practiceCourses}=require("../lib/certificates/store.ts");
+const {readLearning,ensurePlan}=require("../lib/learning/store.ts");
+const {learningProgress,learningComplete,projectsAccessible}=require("../components/student/progress/progress-state.ts");
+const {requireMarketplace}=require("../lib/learning/access.ts");
 const {demoCatalogue}=require("../components/student/learning-plan/demo-catalogue.ts");
 const {curricula}=require("../components/student/learning-plan/curriculum/index.ts");
 async function run() {
+  await require("../lib/packages/store.ts").database().begin(async tx => {
+    await ensurePlan(tx,identity.user);
+    await tx`update ezra_demo.learning_plans set assessment_complete=true where user_id=${identity.user}`;
+  });
+  let plan=await readLearning(identity.user);
+  assert.equal(learningProgress(plan),0);
+  assert.equal(projectsAccessible(plan),false);
+  await assert.rejects(()=>requireMarketplace(),/NEXT_REDIRECT/);
   const course=demoCatalogue[0].key;
   const lessons=curricula[course].flatMap(module=>module.lessons);
   assert.equal((await savePractice(identity.user,course,{type:"lesson",lesson:lessons[0].id})).error,"Complete demo checkout to save lesson progress.");
@@ -34,11 +45,43 @@ async function run() {
   assert.equal(new Set(receipts.map(value=>value.record.receipt.reference)).size,1);
   const done=await Promise.all(lessons.map(lesson=>savePractice(identity.user,course,{type:"lesson",lesson:lesson.id})));
   assert.equal(done.filter(value=>value.issued).length,1);
+  plan=await readLearning(identity.user);
+  assert.equal(learningProgress(plan),33);
+  assert.equal(projectsAccessible(plan),false);
+  for (const [index,mandatory] of ["communication","updates"].entries()) {
+    await savePractice(identity.user,mandatory,{type:"enrol"});
+    const ids=curricula[mandatory].flatMap(module=>module.lessons.map(lesson=>lesson.id));
+    await Promise.all(ids.map(lesson=>savePractice(identity.user,mandatory,{type:"lesson",lesson})));
+    plan=await readLearning(identity.user);
+    assert.equal(learningProgress(plan),[67,100][index]);
+  }
+  assert.equal(learningComplete(plan),true);
+  assert.equal(projectsAccessible(plan),true);
+  await requireMarketplace();
+  await savePractice(identity.user,"preview-sql",{type:"enrol"});
+  for (const lesson of curricula["preview-sql"].flatMap(module=>module.lessons))
+    await savePractice(identity.user,"preview-sql",{type:"lesson",lesson:lesson.id});
+  assert.equal(learningProgress(await readLearning(identity.user)),100);
+  assert.equal(projectsAccessible(await readLearning(identity.user)),true);
+  await require("../lib/packages/store.ts").database()`insert into ezra_demo.courses(id,title,description,scenario,question,minutes) values('additional-test','Additional test','Additional test','Test','Test?',10) on conflict do nothing`;
+  const admin=connectDatabase(url.href.replace("ezra_checkout@","postgres@"));
+  await admin`insert into ezra_demo.course_assignments(user_id,course_id) values(${identity.user},'additional-test') on conflict do nothing`;
+  plan=await readLearning(identity.user);
+  assert.equal(projectsAccessible(plan),false);
+  await assert.rejects(()=>requireMarketplace(),/NEXT_REDIRECT/);
+  assert.equal(learningProgress(plan),75);
+  await admin`delete from ezra_demo.course_assignments where user_id=${identity.user} and course_id='additional-test'`;
+  await admin.end();
+  assert.equal(projectsAccessible(await readLearning(identity.user)),true);
+  await requireMarketplace();
   const other=connectDatabase(url.href);
   const [saved]=await other`select record from ezra_profiles.student_practice where student_id=${identity.user} and course_id=${course}`;
   assert.equal(saved.record.completed.length,lessons.length);
   await other.end();
   const prior=identity.user;
+  identity=null;
+  await assert.rejects(()=>requireMarketplace(),/NEXT_REDIRECT/);
+  identity={user:prior,name:"Postgres Student",role:"student",actor:"alex",space:randomUUID()};
   identity={...identity,user:randomUUID()+"/emma"};
   assert.deepEqual(await practiceCourses("persistent",identity.user),{});
   assert.equal((await savePractice(prior,course,{type:"enrol"})).error,"Sign in as the assessed student to continue.");

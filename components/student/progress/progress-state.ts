@@ -94,7 +94,7 @@ export function readinessAccessible(progress: DemoProgress) { return progress.as
 export function workspacePrerequisites(progress: DemoProgress) { return Object.values(initiationChecklist(progress)).every(Boolean); }
 export function workspaceAccessible(progress: DemoProgress) { return progress.preStart.workspaceUnlocked === true; }
 function capabilityDefinitionsForPartial(review: CapabilityReview) { return Object.values(review.capabilities).filter(item => item.decision !== "not_evidenced").every(item => item.evidence.length > 0 && item.notes.trim().length > 0); }
-export function projectsAccessible(progress: DemoProgress) { return readinessAccessible(progress) && progress.readinessComplete; }
+export function projectsAccessible(progress: DemoProgress) { return progress.assessmentComplete && learningComplete(progress); }
 function reduceProgress(progress: DemoProgress, action: ProgressAction): DemoProgress {
   if (action.type === "closure") {
     if (action.projectId !== salesProjectId) return progress;

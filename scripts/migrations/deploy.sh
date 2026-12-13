@@ -18,18 +18,25 @@ cert=$(mktemp)
 trap 'rm -f "$cert"' EXIT
 printf '%s\n' "$MIGRATION_DATABASE_CA" > "$cert"
 export PGSSLROOTCERT="$cert" PGSSLMODE=verify-full
+supabase_cli() {
+  if command -v supabase >/dev/null 2>&1; then
+    supabase "$@"
+  else
+    env -u MIGRATION_DB_URL -u MIGRATION_DATABASE_CA npx --yes supabase@3.6.0 "$@"
+  fi
+}
 identity=$(psql "$MIGRATION_DB_URL" -XAtq -v ON_ERROR_STOP=1 -c "select current_user <> 'ezra_checkout' and session_user <> 'ezra_checkout'")
 [[ "$identity" == t ]] || { echo 'Migration owner required'; exit 1; }
 
-supabase migration list --remote="$MIGRATION_DB_URL"
+supabase_cli migration list --remote="$MIGRATION_DB_URL"
 # Require baseline adoption even on an empty project. A missing table also stops the job.
 applied=$(psql "$MIGRATION_DB_URL" -XAtq -v ON_ERROR_STOP=1 -c 'select version from supabase_migrations.schema_migrations order by version')
 local_versions=$(for file in supabase/migrations/*.sql; do basename "$file" | cut -d_ -f1; done)
 [[ "${applied%%$'\n'*}" == 20261125202908 ]] || { echo 'Reconcile the baseline before deployment'; exit 1; }
 [[ "$local_versions"$'\n' == "$applied"$'\n'* ]] || { echo 'Remote history diverges from the reviewed files'; exit 1; }
-supabase db push --remote="$MIGRATION_DB_URL" --skip-vault --dry-run
+supabase_cli db push --remote="$MIGRATION_DB_URL" --skip-vault --dry-run
 if [[ "$1" == apply ]]; then
-  supabase db push --remote="$MIGRATION_DB_URL" --skip-vault --yes
+  supabase_cli db push --remote="$MIGRATION_DB_URL" --skip-vault --yes
   applied=$(psql "$MIGRATION_DB_URL" -XAtq -v ON_ERROR_STOP=1 -c 'select version from supabase_migrations.schema_migrations order by version')
   [[ "$local_versions" == "$applied" ]] || { echo 'Post-deployment history mismatch'; exit 1; }
 fi

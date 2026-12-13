@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Uses the existing isolated TypeScript test loader. */
 require("./test-outcomes.cjs");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const Module = require("node:module");
 const { randomUUID } = require("node:crypto");
 
@@ -40,6 +42,16 @@ async function locked(reason) {
 }
 
 async function run() {
+  for (const route of [
+    "app/student/projects/page.tsx",
+    "app/student/projects/[projectId]/page.tsx",
+    "app/student/projects/[projectId]/closure/page.tsx",
+    "app/student/projects/northstar-sales-analysis/page.tsx",
+    "app/student/projects/retail-reporting-dashboard/page.tsx",
+    "app/student/projects/no-match/page.tsx",
+  ]) {
+    assert.match(fs.readFileSync(path.join(__dirname, "..", route), "utf8"), /await requireMarketplace\(\)/, `${route} must enforce server access`);
+  }
   await locked("session");
   await login("alex", "learning-fixture");
   const user = (await session()).user;
@@ -64,13 +76,15 @@ async function run() {
   }
   assert.equal((await post("activity", { id: "planning", status: "completed" })).status, 409);
   for (const status of ["started", "completed"]) assert.equal((await post("activity", { id: "planning", status })).status, 200);
-  await locked("pending");
+  await requireMarketplace();
+  assert.equal((await readLearning(user)).assessmentComplete, true);
+  assert.equal((await readLearning(user)).readinessComplete, false);
   await recordLearning({ type: "setReassessmentAnswers", patch: {
     delivery: mockReassessment.deliveryOptions[1], communication: mockReassessment.communicationOptions[1],
     planning: mockReassessment.planningOptions.slice(0, 4),
   } });
   await recordLearning({ type: "submitReassessment" });
-  await locked("pending");
+  await requireMarketplace();
   await assert.rejects(() => recordLearning({ type: "completeReadiness" }));
   await recordLearning({ type: "completeReadiness" }, {
     availability: { hours: mockAvailability.hours[0], schedule: mockAvailability.schedules[0], duration: mockAvailability.durations[0] },
@@ -99,6 +113,6 @@ async function run() {
   const cookie = jar.get("ezra_package_session").value;
   jar.set("ezra_package_session", { value: cookie.replace(".alex.", ".emma.") });
   await locked("session");
-  console.log("Marketplace checks passed for session, identity, entitlement, course counts, reassessment, readiness and interest.");
+  console.log("Marketplace checks passed for session, assessment, mandatory courses, direct route guards and immediate Projects access.");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

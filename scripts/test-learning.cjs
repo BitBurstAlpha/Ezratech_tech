@@ -26,7 +26,7 @@ for (const [index, id] of ['planning', 'communication', 'updates'].entries()) {
  assert.equal(state.completedActivities.length, index + 1);
  act({ type: 'startActivity', id }); act({ type: 'completeActivity', id }); refresh();
  assert.equal(learningProgress(state), [33, 67, 100][index], 'reviewing/recompleting never duplicates an activity');
- assert.equal(projectsAccessible(state), false); assert.equal(workspaceAccessible(state), false);
+ assert.equal(projectsAccessible(state), index === 2); assert.equal(workspaceAccessible(state), false);
 }
 assert.equal(learningComplete(state), true);
 assert.equal(readinessAccessible(state), false, 'learning unlocks reassessment, not readiness');
@@ -36,13 +36,13 @@ act({ type: 'setReassessmentAnswers', patch: { delivery: mockReassessment.delive
 act({ type: 'submitReassessment' }); refresh();
 assert.equal(state.assessment.reassessment.status, 'more_practice');
 assert.equal(readinessAccessible(state), false);
-assert.equal(projectsAccessible(state), false);
+assert.equal(projectsAccessible(state), true);
 act({ type: 'completeReassessmentPractice' });
 act({ type: 'setReassessmentAnswers', patch: { delivery: mockReassessment.deliveryOptions[1], communication: mockReassessment.communicationOptions[1], planning: mockReassessment.planningOptions.slice(0, 4) } });
 act({ type: 'submitReassessment' }); refresh();
 assert.equal(state.assessment.reassessment.status, 'completed');
 assert.equal(readinessAccessible(state), true);
-assert.equal(projectsAccessible(state), false, 'reassessment alone does not unlock Projects');
+assert.equal(projectsAccessible(state), true, 'mandatory learning unlocks Projects independently of reassessment');
 assert.equal(workspaceAccessible(state), false);
 assert.equal(learningProgress({ ...state, completedActivities: ['planning', 'planning', 'communication', 'unknown'] }), 67, 'count only distinct required activities');
 act({ type: 'completeReadiness' }); refresh();
@@ -51,7 +51,7 @@ assert.equal(workspaceAccessible(state), false);
 const expanded = { ...state, assignedCourses: ["planning","updates","communication","additional"].map(id => ({id})) };
 assert.equal(projectsAccessible(expanded), false, 'a new required assignment locks access');
 assert.equal(learningProgress(expanded),75);
-assert.equal(projectsAccessible({ ...state, assessment: { ...state.assessment, humanReviewStatus:"pending" } }),false);
+assert.equal(projectsAccessible({ ...state, assessment: { ...state.assessment, humanReviewStatus:"pending" } }),true);
 assert.equal(projectsAccessible({ ...state, assessmentComplete:false }),false);
 const beforeInterest = state;
 assert.equal(progressReducer(state, { type: 'smeAcceptCandidate' }), beforeInterest, 'SME acceptance cannot invent interest or completed learning');

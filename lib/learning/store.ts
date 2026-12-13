@@ -6,6 +6,9 @@ import { developmentActivities } from "@/components/student/assessment/developme
 import { progressReducer, type DemoProgress, type ProgressAction } from "@/components/student/progress/progress-state";
 import { learningRecord, type LearningRecord } from "./record";
 import { isLearningFixture } from "./package-access";
+import { practiceCourseComplete } from "@/lib/certificates/completion";
+import type { PracticeCourse } from "@/lib/certificates/types";
+import { curricula } from "@/components/student/learning-plan/curriculum";
 
 export type Course = {
   id: string; title: string; description: string; scenario: string; question: string;
@@ -46,14 +49,22 @@ async function snapshot(tx: TransactionSql, user: string, lock = false): Promise
     left join ezra_demo.course_progress p on p.user_id=a.user_id and p.activity_id=c.id
     left join ezra_demo.entitlements e on e.user_id=a.user_id and e.package_id=required.package_id and e.status='active'
     where a.user_id=${user} order by c.id`;
+  const practiceRows = await tx<{ course_id: string; record: PracticeCourse }[]>`
+    select course_id,record from ezra_profiles.student_practice where student_id=${user}`;
+  const practice = new Map(practiceRows.map(row => [row.course_id, row.record]));
+  const status = (row: Course & { status: string | null }) => {
+    if (!Object.hasOwn(curricula, row.id)) return row.status;
+    const record = practice.get(row.id);
+    return practiceCourseComplete(row.id, record) ? "completed" : record?.started ? "started" : null;
+  };
   return { ...initial, assessment: plan.assessment, assessmentDispute: plan.assessment_dispute,
     assessmentComplete: plan.assessment_complete, readinessComplete: plan.readiness_complete,
     interestSubmitted: plan.interest_submitted,
-    assignedCourses: rows.map(row => ({ ...row, duration: row.minutes + " minutes", type: "Course",
+    assignedCourses: rows.map(row => ({ ...row, status: status(row), duration: row.minutes + " minutes", type: "Course",
       button: "Start course", packageId: row.package_id,
       accessible: row.accessible || (row.package_id === "learning" && isLearningFixture(user)) })),
-    startedActivities: rows.filter(row => row.status).map(row => row.id),
-    completedActivities: rows.filter(row => row.status === "completed").map(row => row.id),
+    startedActivities: rows.filter(row => status(row) || row.status).map(row => row.id),
+    completedActivities: rows.filter(row => status(row) === "completed").map(row => row.id),
   };
 }
 
