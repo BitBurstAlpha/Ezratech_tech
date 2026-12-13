@@ -10,6 +10,7 @@ assert.equal(url.hostname, "127.0.0.1");
 assert.equal(url.username, "ezra_checkout");
 assert.equal(url.pathname, "/ezra_package_test");
 process.env.DATABASE_URL = url.href;
+process.env.ADMIN_DELETION_DATABASE_URL = url.href.replace("ezra_checkout@", "ezra_admin_deletion@");
 Object.assign(process.env, { DEMO_SESSION_SECRET: randomUUID(), DEMO_PRESENTER_KEY: randomUUID(),
   DEMO_APP_ORIGIN: "http://localhost:3000", PAYPAL_ENV: "sandbox", PAYPAL_CLIENT_ID: "mock", PAYPAL_CLIENT_SECRET: "mock" });
 const cookieJar = new Map();
@@ -155,9 +156,9 @@ async function main() {
   const unlocked = ["Start Course","Start Course","Start Course","Buy Course","Buy Course","Buy Course"];
   assert.deepEqual(await cardActions(alex), unlocked);
   assert.equal((await call("order",{id:"learning"})).status,409);
-  for (const [status,label] of [["started","Continue Learning"],["completed","Completed"]]) {
+  for (const status of ["started","completed"]) {
     assert.equal((await call("activity",{id:"planning",status})).status,status);
-    assert.deepEqual(await cardActions(alex), [label,...unlocked.slice(1)]);
+    assert.deepEqual(await cardActions(alex), ["Continue Learning",...unlocked.slice(1)]);
   }
   assert.equal(await owns(await login("emma"),"learning"),false);
   for (const mode of ["cancel","declined","mismatch"]) {
@@ -220,6 +221,17 @@ async function main() {
   assert.equal((await readLearning(registered.user)).assessmentComplete,true);
   const { listStudents, studentDetails } = require("../lib/admin/students.ts");
   const { DELETE } = require("../app/api/admin/students/[id]/route.ts");
+  const { deletionDatabase } = require("../lib/admin/deletion-connection.ts");
+  const missingId = randomUUID();
+  await assert.rejects(() => sql`select ezra_profiles.delete_student_account(${missingId}::uuid,'integration')`, { code: "42501" });
+  assert.equal((await deletionDatabase()`select ezra_profiles.delete_student_account(${missingId}::uuid,'integration') as outcome`)[0].outcome,"missing");
+  const roleSql = require("postgres")(url.href.replace("ezra_checkout@", "postgres@"), {prepare:false,max:1});
+  for (const role of ["anon","authenticated"]) {
+    await roleSql`set role ${roleSql(role)}`;
+    await assert.rejects(() => roleSql`select ezra_profiles.delete_student_account(${missingId}::uuid,'integration')`, {code:"42501"});
+    await roleSql`reset role`;
+  }
+  await roleSql.end();
   const deleteAccount = (confirmation, id=registered.space) => DELETE(new Request("http://localhost:3000/api/admin/students/"+id,{
     method:"DELETE", headers:{origin:process.env.DEMO_APP_ORIGIN}, body:JSON.stringify({confirmation,operation:"permanent-delete"})
   }),{params:Promise.resolve({id})});
@@ -259,16 +271,23 @@ async function main() {
   const target = (await listStudents("second-"+credentials.email,"",1)).rows[0];
   const owner = target.id+"/student";
   await sql`insert into ezra_demo.course_progress(user_id,activity_id,status) values(${owner},'planning','started')`;
+  const {curricula}=require("../components/student/learning-plan/curriculum/index.ts");
+  const lessons=curricula.planning.flatMap(module=>module.lessons.map(lesson=>lesson.id));
+  const targetPractice={receipt:{reference:"EZT-2026-00000002",completedAt:new Date().toISOString(),pricePence:0},started:true,completed:lessons,certificate:{studentId:owner,reference:"TEST-CERT"}};
+  await sql`insert into ezra_profiles.student_practice(student_id,course_id,record) values(${owner},'planning',${sql.json(targetPractice)})`;
+  await sql`insert into ezra_profiles.student_practice_holds(student_id) values(${target.id}) on conflict do nothing`;
   const beforeDelete = await studentDetails(target.id);
-  await assert.rejects(sql.begin(async tx => {
+  await assert.rejects(deletionDatabase().begin(async tx => {
     const [result] = await tx`select ezra_profiles.delete_student_account(${target.id},'integration') as outcome`;
     assert.equal(result.outcome,"deleted");
     await tx`select 1/0`;
   }),{code:"22012"});
   assert.deepEqual(await studentDetails(target.id),beforeDelete);
+  assert.equal((await sql`select 1 from ezra_profiles.student_practice where student_id=${owner}`).length,1);
   assert.equal((await deleteAccount("DELETE",target.id)).status,200);
   assert.equal((await deleteAccount("DELETE",target.id)).status,404);
   assert.equal(await studentDetails(target.id),null);
+  assert.equal((await sql`select 1 from ezra_profiles.student_practice where student_id=${owner}`).length,0);
   assert.equal((await listStudents(target.email,"",1)).rows.length,0);
   for (const table of ["ezra_profiles.student_profiles","ezra_demo.learning_plans","ezra_demo.course_assignments","ezra_demo.course_progress"]) {
     assert.equal((await sql`select 1 from ${sql(table)} where user_id=${owner}`).length,0);
@@ -276,11 +295,16 @@ async function main() {
   assert.equal((await call("login-student",{...credentials,email:target.email})).status,400);
   const holdId = second.rows[0].id;
   await sql`insert into ezra_profiles.student_practice_holds(student_id) values(${holdId}) on conflict do nothing`;
-  assert.equal((await deleteAccount("DELETE",holdId)).status,409);
+  const holdOwner = holdId + "/student";
+  const practiceRecord = {receipt:{reference:"EZT-2026-00000001",completedAt:new Date().toISOString(),pricePence:0},started:true,completed:["planning-1"],certificate:{studentId:holdOwner}};
+  await sql`insert into ezra_profiles.student_practice(student_id,course_id,record) values(${holdOwner},'planning',${sql.json(practiceRecord)})`;
+  assert.equal((await deleteAccount("DELETE",holdId)).status,200);
+  assert.ok(await studentDetails(registered.space));
+  assert.equal((await sql`select 1 from ezra_profiles.student_practice where student_id=${holdOwner}`).length,0);
   cookieJar.clear();
   for (const [name,value] of oldStudentCookie) cookieJar.set(name,value);
   assert.equal((await session()).user,registered.user);
   console.log("Student registration, listing, access, confirmation, retention, rollback and revocation checks passed.");
   console.log("Package integration checks passed with PostgreSQL and mocked Sandbox responses.");
 }
-main().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>database().end());
+main().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{ await database().end(); await require("../lib/admin/deletion-connection.ts").deletionDatabase().end(); });

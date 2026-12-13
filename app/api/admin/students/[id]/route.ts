@@ -1,5 +1,5 @@
 import { managementAdministrator, session } from "@/lib/packages/session";
-import { database } from "@/lib/packages/store";
+import { deletionDatabase } from "@/lib/admin/deletion-connection";
 import { deletionSchemaReady, validId } from "@/lib/admin/students";
 
 
@@ -22,17 +22,18 @@ export async function DELETE(
     if (!validId(id) || body?.confirmation !== "DELETE")
       return reply("Type DELETE to confirm.", 400);
     if (body?.operation !== "permanent-delete") return reply("Refresh the page and confirm permanent deletion.", 400);
-    const result = await database().begin(async (sql) => {
+    const result = await deletionDatabase().begin(async (sql) => {
+      const [connection] = await sql`select current_user as role`;
+      if (connection.role !== "ezra_admin_deletion") return "configuration";
       if (!(await deletionSchemaReady(sql))) return "migration";
-      if ((await sql`select 1 from ezra_profiles.student_practice where student_id=${id.toLowerCase() + "/student"} limit 1`).length) return "retained";
       const [row] = await sql`select ezra_profiles.delete_student_account(${id}::uuid,${admin}) as outcome`;
       return row.outcome;
     });
     switch (result) {
       case "migration": return reply("Apply the permanent student deletion migration to enable this action.", 503);
+      case "configuration": return reply("Administrator deletion is not configured.", 503);
       case "missing": return reply("This student account no longer exists.", 404);
-      case "project": return reply("Deletion blocked because the student has submitted project interest.", 409);
-      case "retained": return reply("Deletion blocked because payment, entitlement or practice records require retention.", 409);
+      case "retained": return reply("Deletion blocked because payment, purchase or entitlement records require retention.", 409);
       case "deleted": return reply("Student account permanently deleted.", 200);
       default: throw Error("Unexpected database result.");
     }
