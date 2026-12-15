@@ -1,2 +1,9 @@
 import type { ReactNode } from "react";
-export default function SMELayout({ children }: { children: ReactNode }) { return children; }
+import { redirect } from "next/navigation";
+import { session } from "@/lib/packages/session";
+
+export default async function SMELayout({ children }: { children: ReactNode }) {
+  const actor = await session();
+  if (actor?.role !== "sme") redirect("/sme/sign-in");
+  return children;
+}

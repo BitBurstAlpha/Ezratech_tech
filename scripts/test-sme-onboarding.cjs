@@ -1,0 +1,70 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Isolated TypeScript test loader. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+const ts = require('typescript');
+const { randomUUID } = require('node:crypto');
+const url = new URL(process.env.PACKAGE_TEST_DATABASE_URL);
+assert.equal(url.hostname,'127.0.0.1'); assert.equal(url.username,'ezra_checkout'); assert.equal(url.pathname,'/ezra_package_test');
+process.env.DATABASE_URL=url.href;
+Object.assign(process.env,{DEMO_SESSION_SECRET:randomUUID(),DEMO_APP_ORIGIN:'http://localhost:3000'});
+const jar=new Map(); const original=Module._load;
+Module._load=function(name,...args){
+ if(name==='server-only') return {};
+ if(name==='next/headers') return {cookies:async()=>({get:key=>jar.has(key)?{value:jar.get(key)}:undefined,set:(key,value)=>jar.set(key,value),delete:key=>jar.delete(key)})};
+ return original.call(this,name.startsWith('@/')?path.resolve(__dirname,'..',name.slice(2)):name,...args);
+};
+require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText,file);
+const {POST: authPOST}=require('../app/api/packages/[action]/route.ts');
+const {GET,POST}=require('../app/api/sme/onboarding/route.ts');
+const {database}=require('../lib/packages/store.ts');
+const {issue,session}=require('../lib/packages/session.ts');
+async function auth(action,fields){const body=new FormData();Object.entries(fields).forEach(([k,v])=>body.set(k,v));const r=await authPOST(new Request('http://localhost:3000/api/packages/'+action,{method:'POST',headers:{origin:process.env.DEMO_APP_ORIGIN},body}),{params:Promise.resolve({action})});return {status:r.status,...await r.json()};}
+async function save(step,mode,fields,origin=process.env.DEMO_APP_ORIGIN){const r=await POST(new Request('http://localhost:3000/api/sme/onboarding',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({step,mode,fields})}));return {status:r.status,...await r.json()};}
+async function read(){const r=await GET();return {status:r.status,...await r.json()};}
+(async()=>{
+ const suffix=randomUUID();
+ const first={fullName:'Hannah Ward',companyName:'Northbridge Digital Ltd',email:`hannah-${suffix}@example.test`,password:'safe-password-123',confirmPassword:'safe-password-123',terms:'on'};
+ assert.equal((await auth('register-sme',first)).status,200);
+ const firstId=(await session()).space;
+ let state=await read(); assert.equal(state.company.name,first.companyName); assert.equal(state.company.step,0);
+ assert.equal((await save(0,'continue',{name:'',industry:'Technology',companySize:'10–49 employees',website:'',description:''})).status,400);
+ const company={name:first.companyName,industry:'Technology',companySize:'10–49 employees',website:'https://northbridge.example',description:'A software consultancy helping organisations improve accessible digital services.'};
+ assert.equal((await save(0,'save',{...company,description:''})).status,200);
+ assert.equal((await read()).company.description,'');
+ assert.equal((await save(0,'continue',{...company,website:'javascript:alert(1)'})).status,400);
+ state=await save(0,'continue',company);assert.equal(state.status,200);assert.equal(state.company.step,1);
+ assert.equal((await save(1,'continue',{contactName:'Hannah Ward',contactEmail:'invalid',contactPhone:'abc',country:'UK',city:'Manchester',businessAddress:'28 Blossom Street'})).status,400);
+ const contact={contactName:'Hannah Ward',contactEmail:first.email,contactPhone:'+44 161 496 0428',country:'United Kingdom',city:'Manchester',businessAddress:'28 Blossom Street, M4 5AF'};
+ assert.equal((await save(1,'save',{...contact,city:''})).status,200);
+ jar.clear(); assert.equal((await read()).status,403);
+ assert.equal((await auth('login-sme',{email:first.email,password:first.password})).status,200);
+ state=await read(); assert.equal(state.company.step,1);assert.equal(state.company.contactName,contact.contactName);assert.equal(state.company.city,'');
+ state=await save(1,'continue',contact);assert.equal(state.status,200);assert.equal(state.company.step,2);
+ state=await save(2,'save',{});assert.equal(state.status,200);assert.equal(state.company.step,2);
+ state=await save(2,'continue',{});assert.equal(state.status,200);assert.equal(state.company.step,3);
+ assert.equal((await save(3,'complete',{})).status,200);
+ state=await read();assert.equal(state.company.status,'complete');assert.equal(state.company.step,3);
+ const sql=database();
+ const [before]=await sql`select count(*)::int as n from ezra_profiles.companies where owner_account_id=${firstId}`;
+ assert.equal(before.n,0,'RLS blocks direct company reads without owner context');
+ const [persisted]=await sql.begin(async tx=>{await tx`select set_config('app.sme_account_id',${firstId},true)`;return tx`select onboarding_status, business_needs, project_capacity from ezra_profiles.companies where owner_account_id=${firstId}`;});
+ assert.equal(persisted.onboarding_status,'complete');assert.deepEqual(persisted.business_needs,{});assert.deepEqual(persisted.project_capacity,{});
+ const second={...first,fullName:'Amira Shah',companyName:'Second Company',email:`amira-${suffix}@example.test`};
+ assert.equal((await auth('register-sme',second)).status,200);const secondId=(await session()).space;
+ assert.notEqual(firstId,secondId);
+ assert.equal((await read()).company.name,'Second Company');
+ state=await save(0,'continue',{...company,name:'Updated Second Company',companyId:firstId});assert.equal(state.status,200);
+ assert.equal((await read()).company.name,'Updated Second Company');
+ const ownOnly=await sql.begin(async tx=>{await tx`select set_config('app.sme_account_id',${secondId},true)`;return tx`select owner_account_id from ezra_profiles.companies`;});
+ assert.deepEqual(ownOnly.map(r=>String(r.owner_account_id)),[secondId]);
+ assert.equal((await auth('register-sme',second)).status,400);
+ await issue('alex',randomUUID());assert.equal((await read()).status,403);assert.equal((await save(0,'save',company)).status,403);
+ await issue('admin',randomUUID());assert.equal((await read()).status,403);assert.equal((await save(0,'save',company)).status,403);
+ jar.clear();assert.equal((await save(0,'save',company)).status,403);
+ await issue('sme',firstId);
+ process.env.NODE_ENV='production';assert.equal(await session(),null);assert.equal((await auth('login-sme',{email:first.email,password:first.password})).status,503);delete process.env.NODE_ENV;
+ await sql.end({timeout:2});
+ console.log('SME onboarding checks passed: each step, validation, save/resume, completion, ownership, duplicate protection, and Student/Admin rejection.');
+})().catch(error=>{console.error(error);process.exitCode=1;});

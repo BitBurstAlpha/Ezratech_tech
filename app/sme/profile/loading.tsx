@@ -1,0 +1,1 @@
+export default function Loading() { return <main className="min-h-screen bg-section p-8"><p role="status" className="mx-auto max-w-7xl rounded-xl border border-border bg-white p-6 text-sm text-muted">Loading company profile…</p></main>; }

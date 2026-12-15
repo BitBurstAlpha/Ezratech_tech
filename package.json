@@ -22,7 +22,11 @@
     "test:certificates": "node scripts/test-certificates.cjs",
     "test:practice-postgres": "node scripts/test-practice-postgres.cjs",
     "test:directory": "node scripts/test-directory.cjs",
-    "test:directory-ui": "node scripts/test-directory-ui.mjs"
+    "test:directory-ui": "node scripts/test-directory-ui.mjs",
+    "test:sme-auth": "node scripts/test-sme-auth.cjs",
+    "test:sme-onboarding": "node scripts/test-sme-onboarding.cjs",
+    "test:sme-profile": "node scripts/test-sme-profile.cjs",
+    "test:sme-dashboard": "node scripts/test-sme-dashboard.cjs"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.9.2",

@@ -20,13 +20,13 @@ function Editor({ item }: { item: Package }) {
     <label>Demo price in GBP<input className="block rounded border p-2" name="price" type="number" step=".01" min={free ? 0 : .01} max="9999999.99" readOnly={free} defaultValue={free ? "0" : item.price ?? ""} placeholder="To Be Confirmed"/></label>
     <label><input name="active" type="checkbox" defaultChecked={item.active}/> Active</label></PackageForm>;
 }
-export async function Catalogue({ role }: { role: "student" | "sme" | "admin" }) {
+export async function Catalogue({ role }: { role: "student" | "admin" }) {
   const buyer = await session();
   const localSignIn = role === "student" && !buyer && localStudentAvailable((await headers()).get("host"));
   const admin = role === "admin";
   if (admin && buyer?.role !== "admin") return <DemoIdentityLink/>;
   const data = await (async () => {
-    const packages = (await catalogue()).filter(item=>admin || (item.audience === role && item.active));
+    const packages = (await catalogue()).filter(item=>item.audience === "student" && (admin || item.active));
     const active = buyer?.role === role && !admin ? await database()`select package_id from ezra_demo.entitlements where user_id=${buyer.user} and status='active'` : [];
     const records = admin ? await database()`select o.user_id,p.name,o.amount,o.currency,o.status,o.provider,b.provider_capture_id from ezra_demo.orders o join ezra_demo.packages p on p.id=o.package_id left join ezra_demo.purchases b on b.order_id=o.id order by o.created_at desc limit 100` : [];
     return { packages, active, records };
@@ -41,7 +41,7 @@ export async function Catalogue({ role }: { role: "student" | "sme" | "admin" })
   return <div className="space-y-5"><p className="text-sm">{notice}</p>{identity}
       <div className="grid gap-5 lg:grid-cols-2">{packages.map(item=>{
         const free = Number(item.price) === 0 && item.price !== null;
-        const href = role === "student" ? "/student/learning-plan" : free ? "/sme/profile" : "/sme/projects";
+        const href = "/student/learning-plan";
         return <article key={item.id} className={card}>{admin && <span className="text-xs uppercase text-primary">{item.audience}</span>}<h2 className="text-xl font-semibold">{item.name}</h2>
           {admin ? <Editor item={item}/> : <><p>{item.description}</p><p className="text-2xl font-semibold">{item.price === null ? "To Be Confirmed" : free ? "£0" : "£"+item.price}</p>
           <ul className="list-disc space-y-2 pl-5 text-sm">{item.inclusions.map((entry,i)=><li key={i}>{entry}</li>)}</ul>
@@ -51,6 +51,5 @@ export async function Catalogue({ role }: { role: "student" | "sme" | "admin" })
       {admin && buyer?.role === "admin" && <LearningEditor packages={packages} space={buyer.space}/>}
       {admin && <section className={card}><h2 className="text-xl font-semibold">Recent test purchases and orders</h2>{!records.length && <p>No test orders yet.</p>}{records.map((r,i)=><p key={i} className="break-words border-t pt-3 text-sm">{r.name} · {r.user_id} · {r.currency} {r.amount} · {r.status} · {r.provider} {r.provider_capture_id}</p>)}</section>}
       {role === "student" && <p className="text-sm">Marketplace access requires completed learning and readiness checks. Placement and employment are not guaranteed.</p>}
-      {role === "sme" && <p className="text-sm">Project approval and initiation checks still apply. Student wages are separate. A service package does not authorise unpaid productive work.</p>}
     </div>;
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { database } from "./store";
+import { smeIdentity } from "@/lib/sme-account";
 import { cookies } from "next/headers";
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 
@@ -35,7 +36,7 @@ export async function session() {
   const [space, actor, expiry, mac, extra] = raw.split(".");
   if (extra !== undefined || !/^\d+$/.test(expiry) || !space || !process.env.DEMO_SESSION_SECRET || process.env.DEMO_SESSION_SECRET.length < 32) return null;
   const signed = sign([space, actor, expiry].join("."));
-  if ((actor !== "student" && !Object.hasOwn(actors, actor)) || Number(expiry) <= Date.now() || mac?.length !== 64 || !/^[a-f0-9]{64}$/.test(mac) || !timingSafeEqual(Buffer.from(mac), Buffer.from(signed))) return null;
+  if ((actor !== "student" && actor !== "sme" && !Object.hasOwn(actors, actor)) || Number(expiry) <= Date.now() || mac?.length !== 64 || !/^[a-f0-9]{64}$/.test(mac) || !timingSafeEqual(Buffer.from(mac), Buffer.from(signed))) return null;
   if (actor === "student") {
     const user = space + "/student";
     const [account] = await database()`select a.onboarded, p.profile->'sections'->'Overview'->0->>'Full name' as name
@@ -43,13 +44,19 @@ export async function session() {
     if (!account) return null;
     return { name: String(account.name), onboarded: Boolean(account.onboarded), role: "student" as const, user, space, actor: "student" as const };
   }
+  if (actor === "sme") {
+    // Real SME access remains closed in production until email verification is implemented.
+    if (process.env.NODE_ENV === "production") return null;
+    const account = await smeIdentity(space);
+    return account ? { name: account.name, role: "sme" as const, user: space + "/sme", space, actor: "sme" as const } : null;
+  }
   return { ...actors[actor as Actor], user: space + "/" + actor, space, actor: actor as Actor };
 }
 export async function scenarioSpace(fresh: boolean) {
   const current = !fresh && (await session())?.space;
   return current && !current.startsWith("staff-") ? current : randomUUID();
 }
-export async function issue(actor: Actor | "student", space: string) {
+export async function issue(actor: Actor | "student" | "sme", space: string) {
   const value = [space, actor, Date.now() + 8 * 3600000].join(".");
   (await cookies()).set(cookieName, value + "." + sign(value), { httpOnly: true, sameSite: "lax", secure: process.env.DEMO_APP_ORIGIN?.startsWith("https://") ?? true, path: "/", maxAge: 28800 });
 }

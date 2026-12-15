@@ -7,6 +7,7 @@ type Order = { id: string; user_id: string; package_id: string; amount: string; 
 export class CheckoutNotice extends Error {}
 type Buyer = { user: string; role: string };
 export async function startCheckout(buyer: Buyer, id: string, origin: string, guestCard = false) {
+  if (buyer.role !== "student") throw new CheckoutNotice("This package is unavailable.");
   const sql = database();
   const [order] = await sql<Order[]>`
     insert into ezra_demo.orders(user_id,package_id,provider,amount,currency)
@@ -23,7 +24,7 @@ export async function startCheckout(buyer: Buyer, id: string, origin: string, gu
     if (!quote.active || quote.price !== locked.amount) {
       if (locked.provider_order_id) return origin + "/checkout/cancel?order=" + locked.id;
       await tx`update ezra_demo.orders set status='cancelled' where id=${locked.id}`;
-      return origin + "/"+buyer.role+"/packages";
+      return origin + (buyer.role === "sme" ? "/sme/dashboard" : "/student/packages");
     }
     const api = await sandbox();
     const remote = locked.provider_order_id ? await api("/" + locked.provider_order_id) : await api("", {
@@ -84,8 +85,8 @@ export async function settle(user: string, id: string, cancel: boolean) {
   });
 }
 // Presenter-only, fresh namespace. Fixture IDs can never be mistaken for PayPal captures.
-export async function fixture(user: string, role: string, completed: boolean) {
-  const pkg = role === "student" ? "learning" : "project";
+export async function fixture(user: string, completed: boolean) {
+  const pkg = "learning";
   return database().begin(async tx => {
     const [order] = await tx<Order[]>`insert into ezra_demo.orders(user_id,package_id,amount,currency,provider,status)
       select ${user},id,coalesce(price,0),currency,'presenter-fixture',${completed ? "pending" : "cancelled"} from ezra_demo.packages where id=${pkg} returning *`;

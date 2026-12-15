@@ -1,3 +1,4 @@
+import { smeAccount, SMEAccountInputError } from "@/lib/sme-account";
 import { studentAccount, AccountInputError } from "@/lib/student-profile/account";
 import { manageLearning, AdministrationInputError } from "@/lib/learning/administration";
 import { updateLearning } from "@/lib/learning/store";
@@ -23,6 +24,14 @@ export async function POST(request: Request, context: RouteContext<"/api/package
       await issue("student", space);
       return NextResponse.json({ scope: space + "/student", url: register ? "/student/onboarding" : "/student/dashboard" });
     }
+    if (action === "register-sme" || action === "login-sme") {
+      if (process.env.NODE_ENV === "production") return error("SME accounts require email verification before production access is enabled.",503);
+      if ((process.env.DEMO_SESSION_SECRET?.length ?? 0) < 32) return error("SME sign-in is unavailable.", 503);
+      const register = action === "register-sme";
+      const space = await smeAccount(form, register);
+      await issue("sme", space);
+      return NextResponse.json({ scope: space + "/sme", url: register ? "/sme/onboarding" : "/sme/dashboard" });
+    }
     if (action === "admin-login") {
       if (!verifyStaff(field("administrator"), field("key"))) return error("Invalid administrator credentials.", 403);
       await issue("admin", "staff-" + field("administrator"));
@@ -30,6 +39,7 @@ export async function POST(request: Request, context: RouteContext<"/api/package
     }
     if (action === "sme-demo") {
       const current = await session();
+      if (current?.actor === "sme") return error("Sign out before starting a presenter demo.", 403);
       const space = current?.actor === "northstar" && current.space.startsWith("sme-demo-")
         ? current.space : "sme-demo-" + await scenarioSpace(true);
       await issue("northstar", space);
@@ -40,6 +50,7 @@ export async function POST(request: Request, context: RouteContext<"/api/package
       const actor = field("actor") as Actor;
       const mode = field("mode");
       if (!Object.hasOwn(actors,actor) || !["resume","empty","purchased","cancelled","learning-fixture"].includes(mode) || (actor === "admin" && mode !== "resume")) return error("Choose a valid scenario.", 400);
+      if (actors[actor].role === "sme" && ["purchased","cancelled"].includes(mode)) return error("Choose a valid scenario.", 400);
       if (mode === "learning-fixture" && actors[actor].role !== "student") return error("Choose a student for the learning fixture.", 400);
       const namespace = await scenarioSpace(mode !== "resume");
       const space = mode === "learning-fixture" ? "learning-fixture-" + actor + "-" + namespace : namespace;
@@ -47,7 +58,7 @@ export async function POST(request: Request, context: RouteContext<"/api/package
       const role = actors[actor].role;
       let url = mode === "learning-fixture" ? "/student/learning-plan" : "/" + role + "/packages";
       if (mode === "purchased" || mode === "cancelled") {
-        const order = await fixture(user,role,mode === "purchased");
+        const order = await fixture(user,mode === "purchased");
         url = "/checkout/" + (mode === "purchased" ? "success" : "cancel") + "?order=" + order;
       }
       await issue(actor, space);
@@ -80,7 +91,7 @@ export async function POST(request: Request, context: RouteContext<"/api/package
       if (!description || description.length > 1200 || !inclusions.length || inclusions.length > 20 || inclusions.some(item => item.length > 250) ||
         (free ? price !== "0" : price && (!/^\d{1,7}(\.\d{1,2})?$/.test(price) || Number(price) <= 0))) return error("Check the description, inclusions and demo price.",400);
       const sql = database();
-      const rows = await sql`update ezra_demo.packages set description=${description}, inclusions=${inclusions}, price=${price || null}, active=${form.has("active")} where id=${id} returning id`;
+      const rows = await sql`update ezra_demo.packages set description=${description}, inclusions=${inclusions}, price=${price || null}, active=${form.has("active")} where id=${id} and audience='student' returning id`;
       if (!rows.length) return error("Unknown package.",404);
       return NextResponse.json({ message: "Package saved." });
     }
@@ -98,6 +109,7 @@ export async function POST(request: Request, context: RouteContext<"/api/package
     }
     return error("Unknown package action.",404);
   } catch (cause) {
+    if (cause instanceof SMEAccountInputError) return error(cause.message,400);
     if (cause instanceof AccountInputError) return error(cause.message,400);
     if (cause instanceof AdministrationInputError) return error(cause.message,400);
     if (cause instanceof CourseAccessDenied) return error("Course access required.",403);
