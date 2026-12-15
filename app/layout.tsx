@@ -3,7 +3,7 @@ import { readLearning } from "@/lib/learning/store";
 import { learningRecord } from "@/lib/learning/record";
 import { SMEWorkspaceManagerProvider } from "@/components/sme/workspace/workspace-manager-state";
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { DemoProgressProvider } from "@/components/student/progress/demo-progress";
 import { SMECandidateProvider } from "@/components/sme/candidates/candidate-state";
@@ -12,9 +12,11 @@ import { SMEProjectProvider } from "@/components/sme/projects/project-state";
 import { SMEProvider } from "@/components/sme/sme-state";
 import { DemoControlsProvider } from "@/components/demo/demo-controls";
 
-const geistSans = Geist({
+const geistSans = localFont({
+  src: "./fonts/geist-latin.woff2",
   variable: "--font-geist-sans",
-  subsets: ["latin"],
+  display: "swap",
+  weight: "100 900",
 });
 
 export const metadata: Metadata = {

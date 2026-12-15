@@ -119,13 +119,14 @@ async function main() {
   assert.equal((await session()).user,local.user);
   await login("admin");
   assert.equal((await call("local-student")).status,403);
-  for (const id of ["learning","project"]) {
+  for (const id of ["learning"]) {
     const update = {id,description:"Test package",inclusions:"First\nSecond",price:"3.21"};
     assert.equal((await call("edit",update)).status,200);
     assert.equal((await catalogue()).find(p=>p.id===id).active,false);
     assert.equal((await call("edit",{...update,active:"on"})).status,200);
     assert.deepEqual((await catalogue()).find(p=>p.id===id).inclusions,["First","Second"]);
   }
+  assert.equal((await call("edit",{id:"project",description:"Retired",inclusions:"None",price:"3.21"})).status,404);
   const alex = await login("alex");
   assert.equal((await call("edit")).status,403);
   assert.equal((await call("order",{id:"free"})).status,409);
@@ -172,14 +173,10 @@ async function main() {
   }
   const paidCompany = await login("northstar","empty");
   assert.equal((await call("create-course")).status,403);
-  const projectOrder = await order("project");
-  projectOrder.remote.status = "APPROVED";
-  outcome = "completed";
-  assert.equal((await call("capture",{id:projectOrder.id})).status,"completed");
-  assert.equal(await owns(paidCompany,"project"),true);
-  assert.equal(await owns(await login("willow"),"project"),false);
-  const company = await login("northstar","purchased");
-  assert.equal(await owns(company,"project"),true);
+  assert.equal((await call("order",{id:"project"})).status,409);
+  assert.equal((await call("session",{actor:"northstar",key:process.env.DEMO_PRESENTER_KEY,mode:"purchased"})).status,400);
+  assert.equal((await call("session",{actor:"willow",key:process.env.DEMO_PRESENTER_KEY,mode:"cancelled"})).status,400);
+  assert.equal(await owns(paidCompany,"project"),false);
   assert.equal(await owns(await login("willow"),"project"),false);
   assert.equal(await owns(await login("alex","cancelled"),"learning"),false);
   await login("admin");

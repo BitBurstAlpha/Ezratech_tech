@@ -1,0 +1,2 @@
+"use client";
+export default function ErrorPage({ reset }: { error: Error; reset: () => void }) { return <main className="min-h-screen bg-section p-8"><div role="alert" className="mx-auto max-w-2xl rounded-xl border border-red-200 bg-white p-6"><h1 className="text-xl font-semibold">Company profile unavailable</h1><p className="mt-2 text-sm text-muted">Please try again. Your saved information has not been changed.</p><button type="button" onClick={reset} className="mt-5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white">Retry</button></div></main>; }
