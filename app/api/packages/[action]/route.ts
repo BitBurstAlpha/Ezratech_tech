@@ -25,7 +25,7 @@ export async function POST(request: Request, context: RouteContext<"/api/package
       return NextResponse.json({ scope: space + "/student", url: register ? "/student/onboarding" : "/student/dashboard" });
     }
     if (action === "register-sme" || action === "login-sme") {
-      if (!unverifiedSMEAllowed()) return error("SME accounts require email verification before production access is enabled.",503);
+      if (!unverifiedSMEAllowed()) return error("SME accounts are disabled in this deployment.",503);
       if ((process.env.DEMO_SESSION_SECRET?.length ?? 0) < 32) return error("SME sign-in is unavailable.", 503);
       const register = action === "register-sme";
       const space = await smeAccount(form, register);

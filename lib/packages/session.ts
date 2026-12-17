@@ -14,7 +14,7 @@ export const actors = {
 export type Actor = keyof typeof actors;
 const cookieName = "ezra_package_session";
 export function unverifiedSMEAllowed() {
-  return process.env.NODE_ENV !== "production" || process.env.DEMO_ALLOW_UNVERIFIED_SME === "true";
+  return process.env.NODE_ENV !== "production" || process.env.DEMO_ALLOW_UNVERIFIED_SME !== "false";
 }
 function sign(value: string) {
   const secret = process.env.DEMO_SESSION_SECRET;

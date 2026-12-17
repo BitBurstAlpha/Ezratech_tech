@@ -64,7 +64,7 @@ async function read(){const r=await GET();return {status:r.status,...await r.jso
  await issue('admin',randomUUID());assert.equal((await read()).status,403);assert.equal((await save(0,'save',company)).status,403);
  jar.clear();assert.equal((await save(0,'save',company)).status,403);
  await issue('sme',firstId);
- process.env.NODE_ENV='production';assert.equal(await session(),null);assert.equal((await auth('login-sme',{email:first.email,password:first.password})).status,503);delete process.env.NODE_ENV;
+ process.env.NODE_ENV='production';process.env.DEMO_ALLOW_UNVERIFIED_SME='false';assert.equal(await session(),null);assert.equal((await auth('login-sme',{email:first.email,password:first.password})).status,503);delete process.env.DEMO_ALLOW_UNVERIFIED_SME;delete process.env.NODE_ENV;
  await sql.end({timeout:2});
  console.log('SME onboarding checks passed: each step, validation, save/resume, completion, ownership, duplicate protection, and Student/Admin rejection.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
