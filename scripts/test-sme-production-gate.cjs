@@ -51,25 +51,23 @@ async function auth(action) {
     process.env.NODE_ENV = 'production';
     process.env.DEMO_SESSION_SECRET = randomUUID();
     process.env.DEMO_APP_ORIGIN = 'http://localhost:3000';
-    for (const value of [undefined, 'false', 'TRUE', '1']) {
-      if (value === undefined) delete process.env.DEMO_ALLOW_UNVERIFIED_SME;
-      else process.env.DEMO_ALLOW_UNVERIFIED_SME = value;
-      jar.clear(); await issue('sme',accountId);
-      assert.equal(await session(),null);
-      assert.equal(await auth('register-sme'),503);
-      assert.equal(await auth('login-sme'),503);
-      assert.equal(accountCalls,0);
-    }
-    process.env.DEMO_ALLOW_UNVERIFIED_SME = 'true';
+    delete process.env.DEMO_ALLOW_UNVERIFIED_SME;
     jar.clear();
     assert.equal(await auth('register-sme'),200);
     assert.equal((await session())?.actor,'sme');
     assert.equal(await auth('login-sme'),200);
     assert.equal((await session())?.space,accountId);
     assert.equal(accountCalls,2);
-    delete process.env.DEMO_ALLOW_UNVERIFIED_SME;
+    process.env.DEMO_ALLOW_UNVERIFIED_SME = 'false';
     assert.equal(await session(),null,'Existing SME cookies close when the flag is disabled.');
-    console.log('Production SME gate checks passed: disabled values, explicit enablement, registration, login, and signed sessions.');
+    assert.equal(await auth('register-sme'),503);
+    assert.equal(await auth('login-sme'),503);
+    assert.equal(accountCalls,2);
+    process.env.DEMO_ALLOW_UNVERIFIED_SME = 'true';
+    assert.equal((await session())?.actor,'sme');
+    assert.equal(await auth('login-sme'),200);
+    assert.equal(accountCalls,3);
+    console.log('Production SME gate checks passed: demo default, explicit disablement, registration, login, and signed sessions.');
   } finally {
     jar.clear();
     for (const [key,value] of Object.entries({ NODE_ENV: originalNodeEnv, DEMO_ALLOW_UNVERIFIED_SME: originalFlag, DEMO_SESSION_SECRET: originalSecret, DEMO_APP_ORIGIN: originalOrigin })) {
