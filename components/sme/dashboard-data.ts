@@ -36,6 +36,7 @@ export const mockSMEPipeline = [
 export const smeNavigation: { label: string; href: string; icon: IconName }[] = [
   { label: "Dashboard", href: "/sme/dashboard", icon: "dashboard" },
   { label: "Company Profile", href: "/sme/profile", icon: "user" },
+  { label: "Supervisors", href: "/sme/supervisors", icon: "user" },
   { label: "Projects", href: "/sme/projects", icon: "project" },
   { label: "Candidates", href: "/sme/projects/northstar-sales-analysis/candidates", icon: "student" },
   { label: "Workspace", href: "/sme/workspace", icon: "workspace" },
