@@ -3,7 +3,7 @@ import { studentAccount, AccountInputError } from "@/lib/student-profile/account
 import { manageLearning, AdministrationInputError } from "@/lib/learning/administration";
 import { updateLearning } from "@/lib/learning/store";
 import { NextResponse } from "next/server";
-import { actors, verifyStaff, issue, localStudentAvailable, presenterAllowed, scenarioSpace, session, type Actor } from "@/lib/packages/session";
+import { actors, verifyStaff, issue, localStudentAvailable, presenterAllowed, scenarioSpace, session, unverifiedSMEAllowed, type Actor } from "@/lib/packages/session";
 import { database } from "@/lib/packages/store";
 import { CheckoutNotice, fixture, settle, startCheckout } from "@/lib/packages/checkout";
 
@@ -25,7 +25,7 @@ export async function POST(request: Request, context: RouteContext<"/api/package
       return NextResponse.json({ scope: space + "/student", url: register ? "/student/onboarding" : "/student/dashboard" });
     }
     if (action === "register-sme" || action === "login-sme") {
-      if (process.env.NODE_ENV === "production") return error("SME accounts require email verification before production access is enabled.",503);
+      if (!unverifiedSMEAllowed()) return error("SME accounts require email verification before production access is enabled.",503);
       if ((process.env.DEMO_SESSION_SECRET?.length ?? 0) < 32) return error("SME sign-in is unavailable.", 503);
       const register = action === "register-sme";
       const space = await smeAccount(form, register);

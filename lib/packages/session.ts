@@ -13,6 +13,9 @@ export const actors = {
 } as const;
 export type Actor = keyof typeof actors;
 const cookieName = "ezra_package_session";
+export function unverifiedSMEAllowed() {
+  return process.env.NODE_ENV !== "production" || process.env.DEMO_ALLOW_UNVERIFIED_SME === "true";
+}
 function sign(value: string) {
   const secret = process.env.DEMO_SESSION_SECRET;
   if (!secret || secret.length < 32) throw new Error("Configure the demo session secret.");
@@ -45,8 +48,7 @@ export async function session() {
     return { name: String(account.name), onboarded: Boolean(account.onboarded), role: "student" as const, user, space, actor: "student" as const };
   }
   if (actor === "sme") {
-    // Real SME access remains closed in production until email verification is implemented.
-    if (process.env.NODE_ENV === "production") return null;
+    if (!unverifiedSMEAllowed()) return null;
     const account = await smeIdentity(space);
     return account ? { name: account.name, role: "sme" as const, user: space + "/sme", space, actor: "sme" as const } : null;
   }
