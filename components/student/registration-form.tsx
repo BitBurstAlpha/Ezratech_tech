@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { postPackage } from "@/components/packages/forms";
 import { FormField } from "@/components/forms/form-field";
 import { Icon } from "@/components/landing/icon";
@@ -58,7 +57,7 @@ export function RegistrationForm() {
   return (
     <>
       <form onSubmit={submit} onInput={(event) => checkPasswords(event.currentTarget)}>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <FormField id="first-name" name="first-name" label="First Name" autoComplete="given-name" required />
           <FormField id="last-name" name="last-name" label="Last Name" autoComplete="family-name" required />
         </div>
@@ -76,14 +75,10 @@ export function RegistrationForm() {
             <button type="button" onClick={() => showNotice("privacy")} className="font-medium text-primary underline decoration-primary/30 underline-offset-4 hover:text-primary-hover">Privacy Notice</button>
           </div>
         </div>
-        {error && <p role="alert" className="mb-4 text-sm text-red-800">{error}</p>}
-        <button type="submit" disabled={busy} className="inline-flex w-full items-center justify-center gap-3 rounded-lg bg-primary px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover">
+        {error && <p role="alert" className="mb-4 rounded-lg border border-warning bg-warning-container px-4 py-3 text-sm text-on-warning-container">{error}</p>}
+        <button type="submit" disabled={busy} className="inline-flex w-full items-center justify-center gap-3 rounded-lg bg-primary px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-70">
           {busy ? "Creating account…" : "Create Account"} <Icon name="arrow" className="h-4 w-4" />
         </button>
-        <p className="mt-5 text-center text-sm text-muted">
-          Already have an account?{" "}
-          <Link href="/student/sign-in" className="font-semibold text-primary hover:text-primary-hover">Log in</Link>
-        </p>
       </form>
       <dialog ref={dialog} aria-labelledby="registration-notice-title" onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }} className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-border bg-white p-7 text-ink shadow-xl">
         <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-primary">EzraTech preview</p>

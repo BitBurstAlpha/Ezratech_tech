@@ -14,5 +14,5 @@ export async function Receipt({ id, cancel }: { id?: string; cancel: boolean }) 
     {row ? <><p>{buyer?.name} · {row.name} · £{row.amount}</p>{row.provider === "presenter-fixture" && <p>Presenter fixture · prerecorded example without a PayPal transaction.</p>}
     {!terminal && <PackageForm action={cancel ? "cancel" : "capture"} label={cancel ? "Confirm cancellation" : "Verify and finish checkout"}><input type="hidden" name="id" value={id}/></PackageForm>}
     <p>Order status · {row.status}</p></> : <p>No matching order for the current demo identity.</p>}
-    {buyer ? <Link className="text-primary underline" href={"/"+buyer.role+"/packages"}>Return to packages</Link> : <DemoIdentityLink/>}</main>;
+    {buyer ? <Link className="text-primary underline" href={buyer.role === "sme" ? "/sme/dashboard" : "/"+buyer.role+"/packages"}>{buyer.role === "sme" ? "Return to dashboard" : "Return to packages"}</Link> : <DemoIdentityLink/>}</main>;
 }
