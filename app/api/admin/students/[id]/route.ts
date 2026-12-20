@@ -1,6 +1,7 @@
 import { managementAdministrator, session } from "@/lib/packages/session";
 import { deletionDatabase } from "@/lib/admin/deletion-connection";
 import { deletionSchemaReady, validId } from "@/lib/admin/students";
+import { fullDemoDeletionEnabled } from "@/lib/admin/demo-deletion";
 
 
 export async function DELETE(
@@ -26,7 +27,9 @@ export async function DELETE(
       const [connection] = await sql`select current_user as role`;
       if (connection.role !== "ezra_admin_deletion") return "configuration";
       if (!(await deletionSchemaReady(sql))) return "migration";
-      const [row] = await sql`select ezra_profiles.delete_student_account(${id}::uuid,${admin}) as outcome`;
+      const [row] = fullDemoDeletionEnabled()
+        ? await sql`select ezra_profiles.delete_demo_student_account(${id}::uuid,${admin}) as outcome`
+        : await sql`select ezra_profiles.delete_student_account(${id}::uuid,${admin}) as outcome`;
       return row.outcome;
     });
     switch (result) {

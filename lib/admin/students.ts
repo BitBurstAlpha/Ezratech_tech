@@ -1,6 +1,7 @@
 import "server-only";
 import { database } from "@/lib/packages/store";
 import { requireStudentAdministrator } from "./access";
+import { fullDemoDeletionEnabled } from "./demo-deletion";
 import type { Profile } from "@/lib/student-profile/model";
 
 type Student = {
@@ -26,7 +27,10 @@ async function managementSchemaReady(sql: import("postgres").TransactionSql) {
 }
 
 export async function deletionSchemaReady(sql: import("postgres").TransactionSql) {
-  const [row] = await sql`select to_regprocedure('ezra_profiles.delete_student_account(uuid,text)') is not null as ready`;
+  const procedure = fullDemoDeletionEnabled()
+    ? "ezra_profiles.delete_demo_student_account(uuid,text)"
+    : "ezra_profiles.delete_student_account(uuid,text)";
+  const [row] = await sql`select to_regprocedure(${procedure}) is not null as ready`;
   return row.ready === true;
 }
 

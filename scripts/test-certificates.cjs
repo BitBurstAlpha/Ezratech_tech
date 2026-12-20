@@ -13,6 +13,7 @@ function sql(parts, ...values) {
   if (dbFailure) throw Error("connection timeout: private details");
   const query = parts.join("?").replace(/\s+/g," ").toLowerCase();
   if (query.includes("to_regclass(")) return Promise.resolve([{ready:true}]);
+  if (query.includes("course_student_ready(")) return Promise.resolve([{ready:true}]);
   if (query.includes("student_practice_holds")) { held++; return Promise.resolve([]); }
   if (query.includes("student_practice where student_id=") && query.includes("select course_id")) {
     return Promise.resolve([...rows.entries()].filter(([key]) => key.startsWith(values[0]+":"))

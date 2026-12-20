@@ -7,12 +7,14 @@ export function DeleteStudent({
   name,
   email,
   summary,
+  fullDemoDeletion,
   initialOpen,
 }: {
   id: string;
   name: string;
   email: string;
   summary: string;
+  fullDemoDeletion: boolean;
   initialOpen: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -74,7 +76,9 @@ export function DeleteStudent({
           {name} · {email}
         </p>
         <p>
-          This permanently deletes the account, profile, assessment, learning plan, assignments and progress. This cannot be undone. Project interest, payment or practice records block deletion.
+          {fullDemoDeletion
+            ? "This permanently deletes this student's account and all linked demo records, including the profile, assessment, learning plan, course progress, attempts, orders, purchases, entitlements, practice receipts and certificates. This cannot be undone."
+            : "This permanently deletes the account, profile, assessment, learning plan, assignments and progress. This cannot be undone. Project interest, payment or practice records block deletion."}
         </p>
         <p className="text-sm text-muted">{summary}</p>
         <label className="grid gap-1">

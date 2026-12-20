@@ -5,7 +5,7 @@ import { session } from "@/lib/packages/session";
 // Only known student journey routes can be resumed after signing in.
 export function safeCourseReturn(value: unknown) {
   if (value === "/student/assessment") return value;
-  return typeof value === "string" && /^\/student\/(?:checkout\/[a-z0-9-]+|courses\/[a-z0-9-]+(?:\/lessons\/[a-z0-9-]+)?)$/.test(value)
+  return typeof value === "string" && /^\/student\/(?:checkout\/[a-z0-9-]+|courses(?:\/[a-z0-9-]+(?:\/(?:lessons\/[a-z0-9-]+|assessment))?)?)$/.test(value)
     ? value : "/student/learning-plan";
 }
 

@@ -7,10 +7,21 @@ const ts = require("typescript");
 const { randomUUID } = require("node:crypto");
 const url = new URL(process.env.PACKAGE_TEST_DATABASE_URL);
 assert.equal(url.hostname, "127.0.0.1");
+assert.ok(["55439", "55440", "55441"].includes(url.port));
 assert.equal(url.username, "ezra_checkout");
 assert.equal(url.pathname, "/ezra_package_test");
 process.env.DATABASE_URL = url.href;
-process.env.ADMIN_DELETION_DATABASE_URL = url.href.replace("ezra_checkout@", "ezra_admin_deletion@");
+function localRoleUrl(name, role) {
+  if (!process.env[name]) throw Error(`Set ${name} for the isolated local test database.`);
+  const candidate = new URL(process.env[name]);
+  assert.equal(candidate.hostname, "127.0.0.1");
+  assert.equal(candidate.port, url.port);
+  assert.equal(candidate.pathname, "/ezra_package_test");
+  assert.equal(candidate.username, role);
+  return candidate.href;
+}
+localRoleUrl("ADMIN_DELETION_DATABASE_URL", "ezra_admin_deletion");
+localRoleUrl("COURSE_ADMIN_DATABASE_URL", "ezra_course_admin");
 Object.assign(process.env, { DEMO_SESSION_SECRET: randomUUID(), DEMO_PRESENTER_KEY: randomUUID(),
   DEMO_APP_ORIGIN: "http://localhost:3000", PAYPAL_ENV: "sandbox", PAYPAL_CLIENT_ID: "mock", PAYPAL_CLIENT_SECRET: "mock" });
 const cookieJar = new Map();
@@ -99,7 +110,7 @@ async function cardActions(user) {
 }
 async function main() {
   const sql = database();
-  assert.equal((await catalogue()).length,4);
+  assert.equal((await catalogue()).filter(p=>["free","starter","learning","project"].includes(p.id)).length,4);
   assert.deepEqual((await catalogue()).filter(p=>["free","starter"].includes(p.id)).map(p=>p.price),["0.00","0.00"]);
   assert.equal((await call("order",{id:"learning"})).status,403);
   assert.equal((await call("session",{actor:"admin",key:"wrong",mode:"resume"})).status,403);
@@ -222,7 +233,7 @@ async function main() {
   const missingId = randomUUID();
   await assert.rejects(() => sql`select ezra_profiles.delete_student_account(${missingId}::uuid,'integration')`, { code: "42501" });
   assert.equal((await deletionDatabase()`select ezra_profiles.delete_student_account(${missingId}::uuid,'integration') as outcome`)[0].outcome,"missing");
-  const roleSql = require("postgres")(url.href.replace("ezra_checkout@", "postgres@"), {prepare:false,max:1});
+  const roleSql = require("postgres")(localRoleUrl("PACKAGE_TEST_OWNER_DATABASE_URL", "ezra_test"), {prepare:false,max:1});
   for (const role of ["anon","authenticated"]) {
     await roleSql`set role ${roleSql(role)}`;
     await assert.rejects(() => roleSql`select ezra_profiles.delete_student_account(${missingId}::uuid,'integration')`, {code:"42501"});

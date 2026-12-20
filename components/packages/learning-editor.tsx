@@ -24,7 +24,7 @@ export async function LearningEditor({ packages, space }: { packages: Package[];
     const plan = await readLearning(space + "/" + actor);
     return { name: actor === "alex" ? "Alex Morgan" : "Emma Clarke", plan };
   }));
-  return <section className="grid gap-5 rounded-xl border border-border bg-white p-6"><h2 className="text-xl font-semibold">Learning administration</h2>
+  return <section id="learning-administration" className="grid gap-5 rounded-xl border border-border bg-white p-6"><h2 className="text-xl font-semibold">Learning administration</h2>
     {courses.map(course => <CourseEditor key={course.id} course={course} packages={packages}/>)}
     <CourseEditor packages={packages}/>
     {students.map(({name,plan}) => <details key={name}><summary>{name}’s assessment and assignments</summary>
