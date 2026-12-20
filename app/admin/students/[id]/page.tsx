@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { DeleteStudent } from "@/components/admin/delete-student";
 import { studentDetails } from "@/lib/admin/students";
+import { fullDemoDeletionEnabled } from "@/lib/admin/demo-deletion";
 import { studentPracticeSummary } from "@/lib/certificates/store";
 import { tabs, fields } from "@/lib/student-profile/model";
 
@@ -131,6 +132,7 @@ export default async function Student({
           name={s.name || "Name unavailable"}
           email={s.email}
           summary={summary}
+          fullDemoDeletion={fullDemoDeletionEnabled()}
           initialOpen={(await searchParams).delete === "1"}
         />
       )}

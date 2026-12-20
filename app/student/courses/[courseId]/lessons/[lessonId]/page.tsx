@@ -1,21 +1,15 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { requireCourseStudent } from "@/lib/learning/course-session";
 import { DashboardShell } from "@/components/student/dashboard/dashboard-shell";
 import { curricula } from "@/components/student/learning-plan/curriculum";
 import { demoCatalogue } from "@/components/student/learning-plan/demo-catalogue";
 import { Curriculum } from "@/components/student/learning-plan/course-curriculum";
+import { getStudentCourse,getRelationalLesson } from "@/lib/learning/student-courses";
+import { completeLessonAction } from "../../../actions";
 import styles from "../../../../dashboard/dashboard.module.css";
-
 export default async function Page({ params }: PageProps<"/student/courses/[courseId]/lessons/[lessonId]">) {
-  const { courseId, lessonId } = await params;
-  const course = demoCatalogue.find(item => item.key === courseId);
-  if (!course) notFound();
-  const modules = curricula[course.key];
-  const moduleEntry = modules.find(item => item.lessons.some(lesson => lesson.id === lessonId));
-  const lesson = moduleEntry?.lessons.find(item => item.id === lessonId);
-  if (!moduleEntry || !lesson) notFound();
-  const student = await requireCourseStudent('/student/courses/' + courseId + '/lessons/' + lessonId);
-  return <div className={styles.dashboard}><DashboardShell activePath="/student/learning-plan" title={course.title} subtitle={moduleEntry.title}>
-    <Curriculum key={student.user + courseId + lesson.id} student={student.user} course={course} modules={modules} initialLesson={lesson.id} />
-  </DashboardShell></div>;
+ const {courseId,lessonId}=await params;const demo=demoCatalogue.find(item=>item.key===courseId);
+ if(demo){const modules=curricula[demo.key],moduleEntry=modules.find(m=>m.lessons.some(l=>l.id===lessonId)),lesson=moduleEntry?.lessons.find(l=>l.id===lessonId);if(!moduleEntry||!lesson)notFound();const student=await requireCourseStudent('/student/courses/'+courseId+'/lessons/'+lessonId);return <div className={styles.dashboard}><DashboardShell activePath="/student/courses" title={demo.title} subtitle={moduleEntry.title}><Curriculum key={student.user+courseId+lesson.id} student={student.user} course={demo} modules={modules} initialLesson={lesson.id}/></DashboardShell></div>;}
+ await requireCourseStudent('/student/courses/'+courseId+'/lessons/'+lessonId);const course=await getStudentCourse(courseId);if(!course||course.student_delivery!=="relational")notFound();const lesson=await getRelationalLesson(courseId,lessonId).catch(()=>null);if(!lesson)notFound();const all=course.outline.flatMap(m=>m.lessons),position=all.findIndex(l=>l.id===lessonId),next=all[position+1];return <div className={styles.dashboard}><DashboardShell activePath="/student/courses" title={course.title} subtitle={course.outline.find(m=>m.id===lesson.module_id)?.title??"Lesson"}><div className="mx-auto max-w-4xl space-y-5"><Link className="text-sm font-semibold text-primary underline" href={`/student/courses/${courseId}`}>← Course details</Link><div className="grid gap-5 md:grid-cols-[220px_minmax(0,1fr)]"><nav aria-label="Course lessons" className="rounded-xl border border-border bg-white p-4"><h2 className="font-semibold">Lessons</h2><ol className="mt-3 space-y-2">{all.map((item,i)=><li key={item.id}><Link className={`block rounded-lg px-3 py-2 text-sm ${item.id===lessonId?"bg-blue-light font-semibold text-primary":"hover:bg-section"}`} href={`/student/courses/${courseId}/lessons/${item.id}`}>{i+1}. {item.title}</Link></li>)}</ol></nav><article className="rounded-xl border border-border bg-white p-6"><p className="text-xs font-semibold text-primary">Lesson {position+1} of {all.length} · {lesson.minutes} min</p><h1 className="mt-2 text-2xl font-semibold">{lesson.title}</h1>{lesson.objective&&<p className="mt-5 rounded-lg bg-blue-light p-4 text-sm"><strong>Objective:</strong> {lesson.objective}</p>}<div className="mt-5 space-y-4 text-sm leading-7"><p className="whitespace-pre-wrap">{lesson.teaching}</p>{lesson.code&&<pre className="overflow-x-auto rounded-lg bg-section p-4"><code>{lesson.code}</code></pre>}{lesson.example&&<p><strong>Example:</strong> {lesson.example}</p>}{lesson.content_type==="video"&&lesson.content_url&&/\.(mp4|webm)(\?.*)?$/i.test(lesson.content_url)&&<video className="w-full rounded-lg bg-black" controls preload="metadata" src={lesson.content_url}>Your browser cannot play this video.</video>}{lesson.content_type!=="article"&&lesson.content_url&&<a className="text-primary underline" href={lesson.content_url} target="_blank" rel="noreferrer">Open {lesson.content_type} resource</a>}{lesson.practice_question&&<details className="rounded-lg bg-section p-4"><summary className="cursor-pointer font-semibold">Practice: {lesson.practice_question}</summary><p className="mt-2">{lesson.practice_answer}</p></details>}</div><form action={completeLessonAction} className="mt-8"><input type="hidden" name="courseId" value={courseId}/><input type="hidden" name="lessonId" value={lessonId}/><button className="rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white">Mark lesson complete</button></form>{next&&<Link className="mt-4 inline-block text-sm font-semibold text-primary underline" href={`/student/courses/${courseId}/lessons/${next.id}`}>Next lesson: {next.title} →</Link>}</article></div></div></DashboardShell></div>;
 }

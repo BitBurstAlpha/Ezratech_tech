@@ -1,5 +1,6 @@
 import "server-only";
 import { database } from "@/lib/packages/store";
+import { courseAuthoringDatabase } from "./course-authoring-connection";
 import { ensurePlan } from "./store";
 
 export class AdministrationInputError extends Error {}
@@ -38,21 +39,22 @@ export async function manageLearning(
     return "Learning package created. Set its price and activate it to enable checkout.";
   }
   if (action !== "course" && action !== "create-course") throw new AdministrationInputError("Unknown operation.");
+  const courseSql = courseAuthoringDatabase();
   const minutes = Number(field("minutes"));
   const scenario = field("scenario");
   const question = field("question");
   const packageId = field("package") || null;
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440 || !scenario || !question ||
     scenario.length > 2000 || question.length > 1000) throw new AdministrationInputError("Check the course duration, scenario and question.");
-  if (packageId && !(await sql`select id from ezra_demo.packages where id=${packageId} and audience='student' and id<>'free'`).length)
+  if (packageId && !(await courseSql`select id from ezra_demo.packages where id=${packageId} and audience='student' and id<>'free'`).length)
     throw new AdministrationInputError("Choose a student learning package.");
   if (action === "course") {
-    const edited = await sql`update ezra_demo.courses set title=${title},description=${description},
+    const edited = await courseSql`update ezra_demo.courses set title=${title},description=${description},
       scenario=${scenario},question=${question},minutes=${minutes},package_id=${packageId} where id=${id} returning id`;
     if (!edited.length) throw new AdministrationInputError("Unknown course.");
     return "Course updated.";
   }
-  const created = await sql`insert into ezra_demo.courses(id,title,description,scenario,question,minutes,package_id)
+  const created = await courseSql`insert into ezra_demo.courses(id,title,description,scenario,question,minutes,package_id)
     values(${id},${title},${description},${scenario},${question},${minutes},${packageId})
     on conflict do nothing returning id`;
   if (!created.length) throw new AdministrationInputError("That course ID already exists.");

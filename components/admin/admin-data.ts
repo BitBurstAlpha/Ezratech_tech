@@ -18,6 +18,8 @@ export const rejectionReasons = ["Project is unsuitable for student delivery", "
 export const adminNavigation: { label: string; href: string; icon: IconName }[] = [
   { label: "Role directory", href: "/admin/directory/departments", icon: "project" },
   { label: "Packages", href: "/admin/packages", icon: "project" },
+  { label: "Course Catalogue", href: "/admin/courses", icon: "learning" },
+  { label: "Course Categories", href: "/admin/course-categories", icon: "learning" },
   { label: "Dashboard", href: "/admin/dashboard", icon: "dashboard" }, { label: "Student Management", href: "/admin/students", icon: "student" },
   { label: "SMEs", href: "/admin/smes", icon: "user" }, { label: "Projects", href: "/admin/projects", icon: "project" },
   { label: "Project Reviews", href: "/admin/dashboard#review-queue", icon: "assessment" }, { label: "Assessments", href: "/admin/assessments/alex-morgan", icon: "verified" },

@@ -87,29 +87,29 @@ function CourseCard({ localCheckout, tile, index, assessed, signedIn, studentKey
   </motion.article>;
 }
 
-export function CourseCatalogue({ localCheckout, courses, packages, careerGoal, completed, percent, activityStatus, assessed, paidAccess, signedIn, studentKey = null, lessonIds = {}, onOpen }: {
+export function CourseCatalogue({ localCheckout, courses, packages, careerGoal, completed, percent, activityStatus, assessed, paidAccess, signedIn, studentKey = null, lessonIds = {}, onOpen, assignedOnly = false }: {
   studentKey?: string | null; lessonIds?: Record<string,string[]>;
   localCheckout: boolean; signedIn: boolean; assessed: boolean; courses: Course[]; packages: PackageOffer[]; careerGoal: string; completed: number; percent: number;
-  activityStatus: (id: string) => Status; paidAccess: boolean; onOpen: (course: Course) => void;
+  activityStatus: (id: string) => Status; paidAccess: boolean; onOpen: (course: Course) => void; assignedOnly?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All Courses");
   const [sort, setSort] = useState("Recommended");
   const reduced = useReducedMotion();
   const learningPackage = packages.find(item => item.id === "learning");
-  const tiles: Tile[] = demoCatalogue.map(item => ({
+  const tiles: Tile[] = demoCatalogue.filter(item => !assignedOnly || courses.some(course => course.id === item.key)).map(item => ({
     ...item, offer: item.kind === "Mandatory" && (!assessed || courses.some(course => course.id === item.key)) ? learningPackage : undefined,
     accessible: item.kind === "Mandatory" && paidAccess && !assessed,
   }));
   for (const activity of courses) {
-    let tile = tiles.find(item => item.kind === "Mandatory" && item.key === activity.id);
+    let tile = tiles.find(item => item.key === activity.id);
     if (!tile) {
       tile = { key: "assigned-" + activity.id, kind: "Mandatory", category: "Career Readiness",
         image: "project-delivery", alt: "Project planning workspace", title: activity.title, description: activity.description };
       tiles.push(tile);
     }
     const packageId = "packageId" in activity ? activity.packageId : activity.id === "planning" ? "learning" : null;
-    Object.assign(tile, { activity, title: activity.title, description: activity.description,
+    Object.assign(tile, { activity, kind: "Mandatory", title: activity.title, description: activity.description,
       status: activityStatus(activity.id), offer: packages.find(item => item.id === packageId),
       accessible: signedIn && "accessible" in activity && activity.accessible && (packageId !== "learning" || paidAccess) });
   }
@@ -123,7 +123,7 @@ export function CourseCatalogue({ localCheckout, courses, packages, careerGoal, 
   return <div className="space-y-5 text-dashboard-ink">
     <Entrance className={panel}>
       <dl className="grid grid-cols-2 items-start gap-4 sm:grid-cols-4 xl:grid-cols-[1.3fr_1fr_1fr_1fr_1.4fr]">
-        {Object.entries({ "Career goal": careerGoal || "Not set yet", "Mandatory assigned": courses.length, "Mandatory completed": completed, "Optional available": tiles.filter(tile => tile.kind === "Optional").length }).map(([label, value]) =>
+        {Object.entries({ "Career goal": careerGoal || "Not set yet", "Mandatory assigned": courses.length, "Mandatory completed": completed, ...(assignedOnly ? {} : { "Optional available": tiles.filter(tile => tile.kind === "Optional").length }) }).map(([label, value]) =>
           <div key={label}><dt className="text-xs text-dashboard-muted">{label}</dt><dd className="mt-1 break-words font-semibold">{value}</dd></div>)}
         <div className="col-span-full xl:col-span-1"><dt className="text-xs text-dashboard-muted">Mandatory progress</dt>
           <dd className="mt-1 font-semibold text-dashboard-blue">{percent}%
@@ -137,7 +137,7 @@ export function CourseCatalogue({ localCheckout, courses, packages, careerGoal, 
       <select aria-label="Sort courses" value={sort} onChange={e => setSort(e.target.value)} className={control}>
         {["Recommended", "Title A-Z", "Progress", "Highest rating", "Most popular"].map(item => <option key={item}>{item}</option>)}</select>
       <select aria-label="Filter courses" value={filter} onChange={e => setFilter(e.target.value)} className={control}>
-        {["All Courses", "Mandatory", "Optional"].map(item => <option key={item}>{item}</option>)}</select>
+        {(assignedOnly ? ["All Courses", "Mandatory"] : ["All Courses", "Mandatory", "Optional"]).map(item => <option key={item}>{item}</option>)}</select>
     </div>
     <p className="text-xs text-dashboard-muted"><strong>Prototype data</strong> · Course prices, ratings and student counts are illustrative. Buy Course opens a payment-free checkout preview.</p>
     {visible.length ? <div className="grid auto-rows-fr gap-5 md:grid-cols-2 lg:grid-cols-3">

@@ -24,6 +24,12 @@ export async function recordPractice(_generation: string, student: string, name:
   const lessons = curricula[course.key].flatMap(module => module.lessons);
   if (event.type === "lesson" && !lessons.some(item => item.id === event.lesson)) throw Error("Unknown lesson.");
   return database().begin(async tx => {
+    // Existing receipts and lesson progress remain usable after an archive.
+    // A new demo checkout must still be published and backed by working playback.
+    if (event.type === "enrol") {
+      const [availability] = await tx<{ ready: boolean }[]>`select ezra_demo.course_student_ready(${courseId}) as ready`;
+      if (!availability?.ready) throw Error("Course is not available for new enrolments.");
+    }
     // An enrolment inserts once. The unique key and row lock serialize duplicate checkouts and lesson writes.
     if (event.type === "enrol") {
       const now = new Date().toISOString();

@@ -1,0 +1,51 @@
+\set ON_ERROR_STOP on
+begin;
+insert into ezra_demo.learning_plans(user_id,assessment,assessment_dispute,assessment_complete) values('milestone-six/student','{}','{}',true);
+set local role ezra_course_admin;
+insert into ezra_demo.courses(id,title,description,scenario,question,minutes,category_id,level) values('milestone-six-course','Milestone Six Course','A course for isolated tests','Scenario','Question',20,'technical','beginner');
+insert into ezra_demo.course_modules(course_id,id,title,position) values('milestone-six-course','module-one','Module one',0);
+insert into ezra_demo.course_lessons(course_id,module_id,id,title,position,minutes,teaching) values('milestone-six-course','module-one','lesson-one','Lesson one',0,10,'Article teaching');
+insert into ezra_demo.course_assessments(course_id,title,max_attempts) values('milestone-six-course','Final quiz',2);
+insert into ezra_demo.course_questions(course_id,id,prompt,position) values('milestone-six-course','question-one','Choose the answer',0);
+insert into ezra_demo.course_answer_options(course_id,question_id,id,label,position,is_correct) values('milestone-six-course','question-one','right','Right',0,true),('milestone-six-course','question-one','wrong','Wrong',1,false);
+update ezra_demo.courses set assessment_required=true,passing_percent=70 where id='milestone-six-course';
+update ezra_demo.courses set publication_status='published' where id='milestone-six-course';
+do $$ begin if not ezra_demo.course_student_ready('milestone-six-course') then raise exception 'Published relational course was not ready'; end if; end $$;
+set local role ezra_checkout;
+select set_config('ezra.directory_actor','student',true),set_config('ezra.directory_user','milestone-six/student',true);
+do $$ begin if (select ezra_demo.student_course_outline('milestone-six-course')) is null then raise exception 'Published outline hidden'; end if; end $$;
+insert into ezra_demo.optional_course_enrolments(user_id,course_id) values('milestone-six/student','milestone-six-course');
+set local role ezra_course_admin;
+do $$ begin
+ begin update ezra_demo.courses set publication_status='draft' where id='milestone-six-course';
+ insert into ezra_demo.course_lessons(course_id,module_id,id,title,position,minutes,teaching) values('milestone-six-course','module-one','added-later','Added later',1,10,'Changed requirements');
+ raise exception 'enrolled content changed';
+ exception when raise_exception then if sqlerrm='enrolled content changed' then raise; end if;
+ end;
+end $$;
+set local role ezra_checkout;
+do $$ begin if (select ezra_demo.student_assessment_sheet('milestone-six-course')::text) like '%is_correct%' then raise exception 'Answer key exposed'; end if; end $$;
+insert into ezra_demo.course_lesson_progress(user_id,course_id,lesson_id) values('milestone-six/student','milestone-six-course','lesson-one') on conflict do nothing;
+insert into ezra_demo.course_lesson_progress(user_id,course_id,lesson_id) values('milestone-six/student','milestone-six-course','lesson-one') on conflict do nothing;
+do $$ declare result record; begin
+ select * into result from ezra_demo.submit_course_assessment('milestone-six-course','{"question-one":"wrong"}'::jsonb);
+ if result.score_percent<>0 or result.passed then raise exception 'Wrong answer scored incorrectly'; end if;
+ select * into result from ezra_demo.submit_course_assessment('milestone-six-course','{"question-one":"right"}'::jsonb);
+ if result.score_percent<>100 or not result.passed then raise exception 'Correct answer scored incorrectly'; end if;
+ select * into result from ezra_demo.submit_course_assessment('milestone-six-course','{"question-one":"wrong"}'::jsonb);
+ if result.score_percent<>100 or not result.passed then raise exception 'Passed assessment was duplicated'; end if;
+ if (select count(*) from ezra_demo.course_assessment_attempts where user_id='milestone-six/student' and course_id='milestone-six-course')<>2 then raise exception 'Unexpected attempt count'; end if;
+end $$;
+select set_config('ezra.directory_user','other/student',true);
+do $$ begin if ezra_demo.student_assessment_sheet('milestone-six-course') is not null then raise exception 'Cross-account sheet exposed'; end if; end $$;
+do $$ begin
+ begin insert into ezra_demo.course_lesson_progress(user_id,course_id,lesson_id) values('milestone-six/student','milestone-six-course','lesson-one'); raise exception 'cross-account progress accepted';
+ exception when insufficient_privilege then null; when raise_exception then if sqlerrm='cross-account progress accepted' then raise; end if;
+ end;
+end $$;
+set local role ezra_course_admin;
+update ezra_demo.courses set publication_status='archived' where id='milestone-six-course';
+set local role ezra_checkout;
+select set_config('ezra.directory_user','milestone-six/student',true);
+do $$ begin if ezra_demo.student_course_outline('milestone-six-course') is not null then raise exception 'Archived outline exposed'; end if; end $$;
+rollback;

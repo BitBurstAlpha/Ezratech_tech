@@ -5,7 +5,8 @@ import { Icon } from "@/components/landing/icon";
 import { session } from "@/lib/packages/session";
 import type { Metadata } from "next";
 import { DashboardShell } from "@/components/student/dashboard/dashboard-shell";
-import { LearningPlan } from "@/components/student/learning-plan/learning-plan";
+import { LearningPlanTabs } from "@/components/student/learning-plan/learning-plan-tabs";
+import { readStudentCourseGroups } from "@/lib/learning/student-courses";
 import styles from "../dashboard/dashboard.module.css";
 import { catalogue, owns } from "@/lib/packages/store";
 
@@ -25,6 +26,7 @@ export default async function StudentLearningPlanPage({ searchParams }: PageProp
   }
   const allowed = await owns(student.user, "learning").catch(() => false);
   const packages = (await catalogue().catch(() => [])).filter(item => item.audience === "student").map(({ id, name, price, currency, active }) => ({ id, name, price, currency, active }));
-  const { marketplace } = await searchParams;
-  return <div className={styles.dashboard}><DashboardShell activePath="/student/learning-plan" title="Learning Plan" subtitle="Explore your required career-readiness courses and optional specialist courses.">{marketplace === "courses" && <p role="status" className="mb-4">Complete every required course below to continue towards Project Marketplace access.</p>}<LearningPlan localCheckout={false} studentKey={student.user} lessonIds={Object.fromEntries(Object.entries(curricula).map(([id, modules]) => [id, modules.flatMap(module => module.lessons.map(lesson => lesson.id))]))} signedIn paidAccess={allowed} packages={packages} /></DashboardShell></div>;
+  const query = await searchParams;
+  const groups = await readStudentCourseGroups();
+  return <div className={styles.dashboard}><DashboardShell activePath="/student/learning-plan" title="My Learning Plan" subtitle="Track assigned learning for project readiness and courses you choose to explore.">{query.marketplace === "courses" && <p role="status" className="mb-4">Complete every required course below to continue towards Project Marketplace access.</p>}{query.error&&<p role="alert" className="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{query.error}</p>}<LearningPlanTabs initialTab={query.tab==="additional"?"additional":"assigned"} assignedCount={groups.assignedCourses.length} additionalCourses={groups.additionalCourses} removed={query.removed==="1"} plan={{localCheckout:false,studentKey:student.user,lessonIds:Object.fromEntries(Object.entries(curricula).map(([id, modules]) => [id, modules.flatMap(module => module.lessons.map(lesson => lesson.id))])),signedIn:true,paidAccess:allowed,packages}}/></DashboardShell></div>;
 }

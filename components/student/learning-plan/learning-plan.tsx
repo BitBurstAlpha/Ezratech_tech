@@ -25,7 +25,7 @@ export function LearningPlan({ localCheckout, paidAccess, packages, signedIn, st
   }
   return <div className="space-y-6">
     {!demoProgress.assessmentComplete && <DashboardCard title="Complete your skills assessment"><DashboardLink href="/student/assessment">Open skills assessment</DashboardLink></DashboardCard>}
-    <CourseCatalogue localCheckout={localCheckout} studentKey={studentKey} lessonIds={lessonIds} courses={mandatory} packages={packages} careerGoal={identity.careerGoal}
+    <CourseCatalogue assignedOnly localCheckout={localCheckout} studentKey={studentKey} lessonIds={lessonIds} courses={mandatory} packages={packages} careerGoal={identity.careerGoal}
       signedIn={signedIn} completed={signedIn ? completedCount : 0} percent={signedIn ? progress : 0} activityStatus={activityStatus}
       assessed={demoProgress.assessmentComplete} paidAccess={paidAccess} onOpen={open} />
     {demoProgress.assessmentComplete && practiceNeeded && paidAccess && (assigned ? assigned.some(course => course.id === "planning" && course.accessible) : paidAccess) && <DashboardCard title="Additional Practice Recommended"><p className="mb-4 text-sm leading-7 text-muted">Practise communicating a delay, its impact and a recovery plan before another reassessment. Your completed learning activities remain recorded.</p><button type="button" className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white" onClick={() => open({ ...developmentActivities[0], title: "Recovery Planning Practice" })}>Start Additional Practice</button></DashboardCard>}

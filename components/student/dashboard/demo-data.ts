@@ -5,6 +5,7 @@ export const navigation: { label: string; href: string; icon: IconName }[] = [
   { label: "My Profile", href: "/student/profile", icon: "user" },
   { label: "Skills Assessment", href: "/student/assessment", icon: "assessment" },
   { label: "Learning Plan", href: "/student/learning-plan", icon: "learning" },
+  { label: "Explore Courses", href: "/student/courses", icon: "learning" },
   { label: "Projects", href: "/student/projects", icon: "project" },
   { label: "My Workspace", href: "/student/workspace", icon: "workspace" },
   { label: "Messages", href: "/student/messages", icon: "messages" },

@@ -1,0 +1,10 @@
+"use server";
+import { redirect } from "next/navigation";
+import { completeRelationalLesson,enrolInCourse,removeOptionalCourse,submitRelationalAssessment } from "@/lib/learning/student-courses";
+const slug=/^[a-z][a-z0-9-]{0,79}$/;
+const coursePath=(id:string)=>slug.test(id)?`/student/courses/${id}`:"/student/courses";
+export async function enrolAction(form:FormData){const id=String(form.get("courseId")??"");try{await enrolInCourse(id);}catch(error){redirect(coursePath(id)+"?error="+encodeURIComponent(error instanceof Error?error.message:"Enrolment failed."));}redirect(coursePath(id));}
+export async function completeLessonAction(form:FormData){const id=String(form.get("courseId")??""),lesson=String(form.get("lessonId")??"");try{await completeRelationalLesson(id,lesson);}catch(error){redirect(coursePath(id)+"?error="+encodeURIComponent(error instanceof Error?error.message:"Progress could not be saved."));}redirect(coursePath(id));}
+export async function submitAssessmentAction(form:FormData){const id=String(form.get("courseId")??"");const answers:Record<string,string>={};for(const [key,value] of form){if(key.startsWith("q-")&&typeof value==="string")answers[key.slice(2)]=value;}let result:{score_percent:number;passed:boolean};try{result=await submitRelationalAssessment(id,answers);}catch(error){redirect(coursePath(id)+"/assessment?error="+encodeURIComponent(error instanceof Error?error.message:"Assessment could not be submitted."));}redirect(coursePath(id)+"?score="+result.score_percent+"&passed="+result.passed);}
+
+export async function removeOptionalCourseAction(form:FormData){const id=String(form.get("courseId")??""),returnTo=form.get("returnTo")==="learning-plan"?"/student/learning-plan?tab=additional":"";try{await removeOptionalCourse(id);}catch(error){redirect(returnTo?returnTo+"&error="+encodeURIComponent(error instanceof Error?error.message:"Course could not be removed."):coursePath(id)+"?error="+encodeURIComponent(error instanceof Error?error.message:"Course could not be removed."));}redirect(returnTo?returnTo+"&removed=1":coursePath(id)+"?removed=1");}
