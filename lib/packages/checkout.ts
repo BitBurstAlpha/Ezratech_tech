@@ -24,7 +24,7 @@ export async function startCheckout(buyer: Buyer, id: string, origin: string, gu
     if (!quote.active || quote.price !== locked.amount) {
       if (locked.provider_order_id) return origin + "/checkout/cancel?order=" + locked.id;
       await tx`update ezra_demo.orders set status='cancelled' where id=${locked.id}`;
-      return origin + (buyer.role === "sme" ? "/sme/dashboard" : "/student/packages");
+      return origin + "/student/packages";
     }
     const api = await sandbox();
     const remote = locked.provider_order_id ? await api("/" + locked.provider_order_id) : await api("", {

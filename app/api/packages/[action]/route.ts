@@ -50,13 +50,13 @@ export async function POST(request: Request, context: RouteContext<"/api/package
       const actor = field("actor") as Actor;
       const mode = field("mode");
       if (!Object.hasOwn(actors,actor) || !["resume","empty","purchased","cancelled","learning-fixture"].includes(mode) || (actor === "admin" && mode !== "resume")) return error("Choose a valid scenario.", 400);
-      if (actors[actor].role === "sme" && ["purchased","cancelled"].includes(mode)) return error("Choose a valid scenario.", 400);
+      if (actors[actor].role === "sme" && mode !== "resume") return error("Choose a valid scenario.", 400);
       if (mode === "learning-fixture" && actors[actor].role !== "student") return error("Choose a student for the learning fixture.", 400);
       const namespace = await scenarioSpace(mode !== "resume");
       const space = mode === "learning-fixture" ? "learning-fixture-" + actor + "-" + namespace : namespace;
       const user = space + "/" + actor;
       const role = actors[actor].role;
-      let url = mode === "learning-fixture" ? "/student/learning-plan" : "/" + role + "/packages";
+      let url = role === "sme" ? "/sme/dashboard" : mode === "learning-fixture" ? "/student/learning-plan" : "/" + role + "/packages";
       if (mode === "purchased" || mode === "cancelled") {
         const order = await fixture(user,mode === "purchased");
         url = "/checkout/" + (mode === "purchased" ? "success" : "cancel") + "?order=" + order;
