@@ -31,7 +31,9 @@ const edit = renderToStaticMarkup(React.createElement(EditSupervisorForm,{id:'re
 assert.match(details,/Loading supervisor/);
 assert.match(edit,/Loading supervisor/);
 const recordSource = fs.readFileSync(require.resolve('../components/sme/supervisor-record.tsx'),'utf8');
-assert.match(recordSource,/Project assignments coming soon/);
+assert.match(recordSource,/Assigned Projects/);
+assert.match(recordSource,/Assignment History/);
+assert.match(recordSource,/active/);
 assert.match(recordSource,/method: "PUT"/);
 assert.match(recordSource,/Supervisor not found/);
 const modal = renderToStaticMarkup(React.createElement(RemoveSupervisorDialog,{supervisor:{id:'id',name:'Jane Doe',email:'jane@example.test',jobTitle:'Lead'},onClose(){},onRemoved(){}}));

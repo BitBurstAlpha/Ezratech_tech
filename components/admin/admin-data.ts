@@ -21,8 +21,8 @@ export const adminNavigation: { label: string; href: string; icon: IconName }[] 
   { label: "Course Catalogue", href: "/admin/courses", icon: "learning" },
   { label: "Course Categories", href: "/admin/course-categories", icon: "learning" },
   { label: "Dashboard", href: "/admin/dashboard", icon: "dashboard" }, { label: "Student Management", href: "/admin/students", icon: "student" },
-  { label: "SMEs", href: "/admin/smes", icon: "user" }, { label: "Projects", href: "/admin/projects", icon: "project" },
-  { label: "Project Reviews", href: "/admin/dashboard#review-queue", icon: "assessment" }, { label: "Assessments", href: "/admin/assessments/alex-morgan", icon: "verified" },
+  { label: "SMEs", href: "/admin/smes", icon: "user" }, { label: "Projects", href: "/admin/project-approvals?status=all", icon: "project" },
+  { label: "Project Reviews", href: "/admin/project-approvals", icon: "assessment" }, { label: "Assessments", href: "/admin/assessments/alex-morgan", icon: "verified" },
   { label: "Assessment Reviews", href: "/admin/assessment-disputes", icon: "assessment" },
   { label: "Capability Reviews", href: "/admin/capability-reviews/northstar-sales-analysis/alex-morgan", icon: "verified" }, { label: "Matching", href: "/admin/matching", icon: "student" }, { label: "Active Projects", href: "/admin/active-projects", icon: "workspace" },
   { label: "Issues", href: "/admin/issues", icon: "messages" }, { label: "Reports", href: "/admin/outcomes", icon: "assessment" },
@@ -34,4 +34,4 @@ export const mockAdminReviewQueue = [
   { id: "marketing-dashboard-prototype", title: "Marketing Dashboard Prototype", company: "Oakwell Digital Ltd", category: "Dashboard / Reporting", submitted: "2 days ago", status: "Awaiting Review", href: "/admin/project-reviews/marketing-dashboard-prototype" },
 ];
 export const mockAdminActivity = [{ text: "Northstar Retail submitted a new project", time: "Today" }, { text: "Alex Morgan completed a skills assessment", time: "Today" }, { text: "BrightPath submitted requested project changes", time: "Yesterday" }, { text: "Oakwell Digital completed SME onboarding", time: "2 days ago" }];
-export const adminQuickActions = [{ label: "Review Projects", href: "#review-queue" }, { label: "Review Assessments", href: "/admin/assessments/alex-morgan" }, { label: "View Matching", href: "/admin/matching" }, { label: "View Active Projects", href: "/admin/active-projects" }, { label: "View Issues", href: "/admin/issues" }];
+export const adminQuickActions = [{ label: "Review Projects", href: "/admin/project-approvals" }, { label: "Review Assessments", href: "/admin/assessments/alex-morgan" }, { label: "View Matching", href: "/admin/matching" }, { label: "View Active Projects", href: "/admin/active-projects" }, { label: "View Issues", href: "/admin/issues" }];

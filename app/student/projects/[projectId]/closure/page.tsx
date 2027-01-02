@@ -8,7 +8,7 @@ export function generateStaticParams() {
   return [salesProjectId, ...Object.keys(mockSMEWorkspaces)].map(projectId => ({ projectId }));
 }
 export default async function ClosurePage({ params }: { params: Promise<{ projectId: string }> }) {
-  await requireMarketplace();
+  if ((await requireMarketplace()).actor === "student") notFound();
   const { projectId } = await params;
   if (projectId !== salesProjectId && !Object.hasOwn(mockSMEWorkspaces, projectId)) notFound();
   return <ProjectClosure key={projectId} projectId={projectId} role="student" />;
