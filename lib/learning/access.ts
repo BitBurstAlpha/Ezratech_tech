@@ -9,4 +9,5 @@ export async function requireMarketplace() {
   if (buyer?.role !== "student") redirect("/student/learning-plan?marketplace=session");
   const progress = await readLearning(buyer.user);
   if (!projectsAccessible(progress)) redirect("/student/learning-plan?marketplace=courses");
+  return buyer;
 }

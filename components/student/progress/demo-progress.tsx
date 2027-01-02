@@ -10,10 +10,10 @@ import { postPackage } from "@/components/packages/forms";
 
 type Role = "student" | "sme" | "admin";
 type Save = (action: ProgressAction, answers?: ReadinessAnswers) => Promise<boolean>;
-const ProgressContext = createContext<{ progress: DemoProgress; learningPlanUnlocked: boolean; dispatch: Save; restoreLearning: (id: DemoScenarioId | "reset", key: string) => Promise<boolean>; actorRole?: Role } | null>(null);
+const ProgressContext = createContext<{ progress: DemoProgress; learningPlanUnlocked: boolean; dispatch: Save; restoreLearning: (id: DemoScenarioId | "reset", key: string) => Promise<boolean>; actorRole?: Role; workspacePreview: boolean } | null>(null);
 
-export function DemoProgressProvider({ children, actorRole, initialLearning, onboarded }: {
-  children: ReactNode; onboarded?: boolean; actorRole?: Role; initialLearning: LearningRecord | null;
+export function DemoProgressProvider({ children, actorRole, initialLearning, onboarded, workspacePreview = false }: {
+  children: ReactNode; onboarded?: boolean; actorRole?: Role; initialLearning: LearningRecord | null; workspacePreview?: boolean;
 }) {
   const [local, setProgress, hydrated] = useDemoStoredState("progress", defaultDemoProgress, { syncTabs: true });
   const [record, setRecord] = useState(initialLearning);
@@ -85,7 +85,7 @@ export function DemoProgressProvider({ children, actorRole, initialLearning, onb
     }
   }
   if (!hydrated) return <p role="status" className="p-5 text-sm text-muted">Restoring demo progress…</p>;
-  return <ProgressContext.Provider value={{ progress, learningPlanUnlocked: actorRole === "student" && record?.assessmentComplete === true, dispatch, actorRole, restoreLearning }}>{error && <p role="alert" className="p-4">{error}</p>}{children}</ProgressContext.Provider>;
+  return <ProgressContext.Provider value={{ progress, learningPlanUnlocked: actorRole === "student" && record?.assessmentComplete === true, dispatch, actorRole, restoreLearning, workspacePreview }}>{error && <p role="alert" className="p-4">{error}</p>}{children}</ProgressContext.Provider>;
 }
 export function useDemoProgress() {
   const context = useContext(ProgressContext);

@@ -7,16 +7,16 @@ const ts = require("typescript");
 const { randomUUID } = require("node:crypto");
 const url = new URL(process.env.PACKAGE_TEST_DATABASE_URL);
 assert.equal(url.hostname, "127.0.0.1");
-assert.ok(["55439", "55440", "55441"].includes(url.port));
+assert.ok(["55439", "55440", "55441"].includes(url.port) || (url.port === "55445" && url.pathname === "/ezra_r5_m6_test"));
 assert.equal(url.username, "ezra_checkout");
-assert.equal(url.pathname, "/ezra_package_test");
+assert.ok(["/ezra_package_test", "/ezra_r5_m6_test"].includes(url.pathname));
 process.env.DATABASE_URL = url.href;
 function localRoleUrl(name, role) {
   if (!process.env[name]) throw Error(`Set ${name} for the isolated local test database.`);
   const candidate = new URL(process.env[name]);
   assert.equal(candidate.hostname, "127.0.0.1");
   assert.equal(candidate.port, url.port);
-  assert.equal(candidate.pathname, "/ezra_package_test");
+  assert.equal(candidate.pathname, url.pathname);
   assert.equal(candidate.username, role);
   return candidate.href;
 }
@@ -182,7 +182,7 @@ async function main() {
     assert.equal(result.status,mode==="cancel" ? "cancelled":mode==="declined" ? "failed":503);
     assert.equal(await owns(user,"learning"),false);
   }
-  const paidCompany = await login("northstar","empty");
+  const paidCompany = await login("northstar","resume");
   assert.equal((await call("create-course")).status,403);
   assert.equal((await call("order",{id:"project"})).status,409);
   assert.equal((await call("session",{actor:"northstar",key:process.env.DEMO_PRESENTER_KEY,mode:"purchased"})).status,400);

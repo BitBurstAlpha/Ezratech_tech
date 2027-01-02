@@ -25,7 +25,13 @@ function SidebarNavigation({
   activePath: string;
   onLocked: (message: string) => void;
 }) {
-  const { learningPlanUnlocked, projectsUnlocked, workspaceUnlocked, progress } = useDemoProgress();
+  const { learningPlanUnlocked, projectsUnlocked, workspaceUnlocked, workspacePreview, progress } = useDemoProgress();
+  const registeredStudent = useStudentIdentity().actor === "student";
+  const items = registeredStudent
+    ? navigation.flatMap(item => item.href === "/student/workspace"
+      ? [{ label: "My Applications", href: "/student/applications", icon: "project" as const }, item]
+      : [item])
+    : navigation;
   const { records } = useSMEWorkspaces();
   const unread = studentId
     ? (records[studentProjectAssignments[studentId].projectId]?.unread
@@ -34,12 +40,12 @@ function SidebarNavigation({
   return (
     <>
       <nav aria-label="Student navigation" className="space-y-1">
-        {navigation.map((item) => {
+        {items.map((item) => {
           const locked =
             item.label === "Projects"
               ? !projectsUnlocked
               : item.label === "My Workspace"
-                ? !workspaceUnlocked
+                ? !registeredStudent && !workspaceUnlocked && !workspacePreview
                 : false;
           const learningLocked = item.href === "/student/learning-plan" && !learningPlanUnlocked;
           const className = `flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm font-medium ${item.href === activePath ? "bg-blue-light text-primary" : "text-muted hover:bg-section hover:text-ink"}`;
@@ -82,7 +88,7 @@ function SidebarNavigation({
                 item.label === "Messages" && studentId
                   ? `/student/messages?student=${studentId}`
                   : item.label === "My Workspace"
-                    ? "/student/workspace/northstar-sales-analysis"
+                    ? registeredStudent ? "/student/workspace" : "/student/workspace/northstar-sales-analysis"
                     : item.href
               }
               prefetch={false}

@@ -17,15 +17,18 @@ const sql = async (strings, ...values) => {
   if (query.startsWith('insert into ezra_profiles.supervisors')) {
     const [company_id,name,email,job_title,department,phone] = values;
     if ([...records.values()].some(row => row.company_id === company_id && row.email === email)) throw { code:'23505' };
-    const row = {id:randomUUID(),company_id,name,email,job_title,department,phone,created_at:new Date(),updated_at:new Date()}; records.set(row.id,row); return [row];
+    const row = {id:randomUUID(),company_id,name,email,job_title,department,phone,active:true,created_at:new Date(),updated_at:new Date()}; records.set(row.id,row); return [row];
   }
-  if (query.startsWith('select * from ezra_profiles.supervisors')) {
-    if (query.includes('order by')) return [...records.values()].filter(row => row.company_id === company);
-    const row = records.get(values[0]); return row && row.company_id === values[1] ? [row] : [];
+  if (query.startsWith('select s.*,')) {
+    if (query.includes('order by')) return [...records.values()].filter(row => row.company_id === company).map(row => ({...row,project_count:0}));
+    const row = records.get(values[0]); return row && row.company_id === values[1] ? [{...row,project_count:0}] : [];
+  }
+  if (query.startsWith('select id,title,status,published,availability_status from ezra_profiles.sme_projects') || query.startsWith('select h.project_id,h.revision,h.supervisor_name,h.assigned_at,p.title,p.status')) {
+    return [];
   }
   if (query.startsWith('update ezra_profiles.supervisors')) {
-    const row = records.get(values[5]); if (!row || row.company_id !== values[6]) return [];
-    Object.assign(row,{name:values[0],email:values[1],job_title:values[2],department:values[3],phone:values[4]}); return [row];
+    const row = records.get(values[6]); if (!row || row.company_id !== values[7]) return [];
+    Object.assign(row,{name:values[0],email:values[1],job_title:values[2],department:values[3],phone:values[4],active:values[5] ?? row.active}); return [row];
   }
   if (query.startsWith('delete from ezra_profiles.supervisors')) {
     const row = records.get(values[0]); if (!row || row.company_id !== values[1]) return [];
@@ -62,6 +65,9 @@ const error = async (fn,status) => assert.rejects(Promise.resolve().then(fn),cau
   await assert.rejects(() => service.createSupervisor(input), cause => service.supervisorFailure(cause).status === 409);
   assert.equal((await service.getSupervisor(created.id)).name,'Jane Doe');
   const updated = await service.updateSupervisor(created.id,{...input,name:'Jane Smith'}); assert.equal(updated.name,'Jane Smith');
+  assert.equal((await service.updateSupervisor(created.id,{...input,name:'Jane Smith',active:false})).active,false);
+  assert.equal((await service.getSupervisor(created.id)).active,false);
+  await service.updateSupervisor(created.id,{...input,name:'Jane Smith',active:true});
   actor = {role:'sme',actor:'sme',space:second};
   assert.equal((await service.listSupervisors()).length,0);
   await error(() => service.getSupervisor(created.id),404);

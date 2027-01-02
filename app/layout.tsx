@@ -1,5 +1,6 @@
 import { session } from "@/lib/packages/session";
 import { readLearning } from "@/lib/learning/store";
+import { localWorkspacePreview } from "@/lib/learning/local-workspace-preview";
 import { learningRecord } from "@/lib/learning/record";
 import { SMEWorkspaceManagerProvider } from "@/components/sme/workspace/workspace-manager-state";
 import type { Metadata } from "next";
@@ -33,7 +34,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} h-full font-sans antialiased`}
     >
-      <body className="min-h-full flex flex-col"><DemoProgressProvider key={JSON.stringify([buyer?.user, initialLearning])} onboarded={buyer?.actor === "student" ? buyer.onboarded : undefined} actorRole={buyer?.role} initialLearning={initialLearning}><SMEProvider><SMEWorkspaceManagerProvider><SMEProjectProvider><SMECandidateProvider><DemoControlsProvider>{children}</DemoControlsProvider></SMECandidateProvider></SMEProjectProvider></SMEWorkspaceManagerProvider></SMEProvider></DemoProgressProvider></body>
+      <body className="min-h-full flex flex-col"><DemoProgressProvider key={JSON.stringify([buyer?.user, initialLearning])} onboarded={buyer?.actor === "student" ? buyer.onboarded : undefined} actorRole={buyer?.role} initialLearning={initialLearning} workspacePreview={localWorkspacePreview(buyer)}><SMEProvider><SMEWorkspaceManagerProvider><SMEProjectProvider><SMECandidateProvider><DemoControlsProvider>{children}</DemoControlsProvider></SMECandidateProvider></SMEProjectProvider></SMEWorkspaceManagerProvider></SMEProvider></DemoProgressProvider></body>
     </html>
   );
 }
